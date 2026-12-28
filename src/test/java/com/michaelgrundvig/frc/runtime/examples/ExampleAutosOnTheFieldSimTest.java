@@ -47,8 +47,8 @@ class ExampleAutosOnTheFieldSimTest {
   private static final double LEFT_ITS_START = 0.3;
 
   static Stream<Arguments> autos() {
-    Translation2d pickup = new Translation2d(2, 6);
-    Translation2d shot = new Translation2d(3, 3);
+    Translation2d pickup = new Translation2d(6.25, -2);
+    Translation2d shot = new Translation2d(5.25, 1);
     return Stream.of(
         Arguments.argumentSet("Grab one on blue", "Grab one", Alliance.BLUE, pickup),
         Arguments.argumentSet("Grab one on red", "Grab one", Alliance.RED, pickup),

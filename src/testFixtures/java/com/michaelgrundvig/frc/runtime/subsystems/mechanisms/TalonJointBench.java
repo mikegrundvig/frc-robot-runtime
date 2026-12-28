@@ -377,8 +377,7 @@ public final class TalonJointBench implements JointBench {
         controllers.add(controller);
       }
       cancoder = wiredCancoder.map(wiring -> new CANcoder(wiring.id(), bus));
-      cancoder.ifPresent(
-          device -> device.getSimState().setMagnetHealth(MagnetHealthValue.Magnet_Green));
+      cancoder.ifPresent(device -> device.getSimState().setMagnetHealth(MagnetHealthValue.Green));
       candi = candiId(pins).map(id -> new CANdi(id, bus));
       limit(SensorWiring.Direction.FORWARD, false);
       limit(SensorWiring.Direction.REVERSE, false);

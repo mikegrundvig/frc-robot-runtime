@@ -33,6 +33,16 @@ java {
     }
 }
 
+// REVLib comes out after WPILib's betas do. Everything that needs it is in src/rev, with stand-ins in
+// src/norev that say so, and the build takes one or the other by whether its vendordep is here: add
+// vendordeps/REVLib.json and SPARKs run on a robot again, with nothing else to change.
+def rev = file("vendordeps/REVLib.json").exists() ? "rev" : "norev"
+sourceSets {
+    main.java.srcDir "src/${rev}/java"
+    test.java.srcDir "src/${rev}Test/java"
+    testFixtures.java.srcDir "src/${rev}TestFixtures/java"
+}
+
 dependencies {
     // The libraries the runtime is made of appear in its signatures: the model, localization and
     // Pitwall at this release's version (the catalog's frc-libs), and the simulation, this build's.
@@ -72,7 +82,7 @@ dependencies {
     // vendordeps/AdvantageKit.json pins.
     annotationProcessor wpi.java.deps.wpilibAnnotations()
     def akit = new groovy.json.JsonSlurper().parse(file("vendordeps/AdvantageKit.json"))
-    annotationProcessor "org.littletonrobotics.akit:akit-autolog:${akit.version}"
+    annotationProcessor "org.littletonrobotics.akit:akit-processor:${akit.version}"
 
     // Configuration records are built by name, through builders generated as they compile, and
     // their Javadoc is written into the jar so Pitwall's page can say what each value means.

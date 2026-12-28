@@ -55,11 +55,11 @@ class HiddenTagsSimTest {
 
   private static final Set<Integer> TOWER_TAGS = Set.of(31, 32);
 
-  /** How far from blue's wall the robot crosses: two meters beyond the hub's far face. */
-  private static final double CROSSING_X = 6.6;
+  /** Where along the field the robot crosses: two meters beyond the hub's far face. */
+  private static final double CROSSING_X = 1.67;
 
   /** The heading that points the back-right camera, 135° to the robot's right, at blue's wall. */
-  private static final Rotation2d BACK_RIGHT_TO_BLUES_WALL = Rotation2d.fromDegrees(-45);
+  private static final Rotation2d BACK_RIGHT_TO_BLUES_WALL = Rotation2d.fromDegrees(135);
 
   /** The tags one camera reports from a pose, with exact cameras, once its images have come. */
   private static Set<Integer> seen(FieldModel field, CameraConfig config, Pose2d robot) {
@@ -89,10 +89,11 @@ class HiddenTagsSimTest {
   static Stream<Arguments> alongTheCrossing() {
     return Stream.of(
         Arguments.argumentSet(
-            "before the hub, to the drivers' right of it", 2.5, TowerTags.IN_SIGHT),
-        Arguments.argumentSet("behind the hub", 4.0, TowerTags.BEHIND_THE_HUB),
-        Arguments.argumentSet("still behind it", 4.5, TowerTags.BEHIND_THE_HUB),
-        Arguments.argumentSet("past the hub, to the drivers' left of it", 5.7, TowerTags.IN_SIGHT));
+            "before the hub, to the drivers' right of it", 1.53, TowerTags.IN_SIGHT),
+        Arguments.argumentSet("behind the hub", 0.03, TowerTags.BEHIND_THE_HUB),
+        Arguments.argumentSet("still behind it", -0.47, TowerTags.BEHIND_THE_HUB),
+        Arguments.argumentSet(
+            "past the hub, to the drivers' left of it", -1.67, TowerTags.IN_SIGHT));
   }
 
   @ParameterizedTest
@@ -181,7 +182,7 @@ class HiddenTagsSimTest {
    */
   @Test
   void drivenAcrossBehindTheHubTheEstimateStaysWithTheTruth() {
-    Pose2d start = new Pose2d(CROSSING_X, 2.5, BACK_RIGHT_TO_BLUES_WALL);
+    Pose2d start = new Pose2d(CROSSING_X, 1.53, BACK_RIGHT_TO_BLUES_WALL);
     sim.build(ExampleRobot.SIM, Rebuilt.GAME, ControlsMaker.NONE, SensorErrors.TYPICAL);
     sim.loops(1);
     sim.placeAt(start);
@@ -192,14 +193,14 @@ class HiddenTagsSimTest {
     sim.driver().notifyNewData();
 
     double worstErrorMeters = 0;
-    for (int loop = 0; loop < 400 && sim.simulation().truePose().getY() < 6.0; loop++) {
+    for (int loop = 0; loop < 400 && sim.simulation().truePose().getY() > -1.97; loop++) {
       sim.loops(1);
       Pose2d truth = sim.simulation().truePose();
       Pose2d estimate = sim.drive().getPose();
       worstErrorMeters =
           Math.max(worstErrorMeters, truth.getTranslation().getDistance(estimate.getTranslation()));
     }
-    assertThat(sim.simulation().truePose().getY()).as("it crossed").isGreaterThanOrEqualTo(6.0);
+    assertThat(sim.simulation().truePose().getY()).as("it crossed").isLessThanOrEqualTo(-1.97);
     assertThat(worstErrorMeters).as("the estimate's worst error on the way").isLessThan(0.05);
   }
 }

@@ -250,14 +250,16 @@ class LocalizationSimTest {
    */
   @Test
   void tiltedOrCrossingABumpIsNoSlideAndNoHit() {
-    Pose2d beforeTheBump = new Pose2d(3.0, 5.5, Rotation2d.ZERO);
+    Pose2d beforeTheBump = new Pose2d(5.27, -1.47, Rotation2d.PI);
     for (double stick : new double[] {0.6, 1.0}) {
       DriveSimHarness robot = onTheField();
       robot.idle(0.02);
       robot.simulation.place(beforeTheBump);
+      robot.idle(0.02); // the gyro is read as the robot now stands
       robot.localization.resetPose(beforeTheBump);
+      robot.idle(0.5);
       double[] most = slidesAndHits(robot);
-      robot.drive(3.0, stick, 0, 0);
+      robot.drive(3.0, -stick, 0, 0);
       robot.drive(1.0, 0, 0, 0);
 
       assertThat(Math.toDegrees(most[2])).as("pitched over the bump").isGreaterThan(5);

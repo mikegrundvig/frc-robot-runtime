@@ -43,8 +43,8 @@ import org.wpilib.math.geometry.Rotation2d;
  */
 public final class ExampleControls {
   // @start region=constructor
-  private static final Place PICKUP = Place.at("Pickup", new Pose2d(2, 6, Rotation2d.ZERO));
-  private static final Place SHOT = Place.at("Shot", new Pose2d(3, 3, Rotation2d.ZERO));
+  private static final Place PICKUP = Place.at("Pickup", new Pose2d(6.25, -2, Rotation2d.PI));
+  private static final Place SHOT = Place.at("Shot", new Pose2d(5.25, 1, Rotation2d.PI));
 
   private final JointMechanism pivot, roller, shooter, feeder, indexer;
   private final Joints joints;

@@ -9,7 +9,6 @@ import com.michaelgrundvig.frc.runtime.subsystems.drive.PhoenixDrivetrain;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.AbsoluteEncoderIO;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.AbsoluteEncoderIOPort;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.JointIO;
-import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.JointIOSpark;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.JointIOTalon;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.PdhIO;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.PdhIORev;
@@ -17,6 +16,7 @@ import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.SensorIO;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.SensorIOCanRange;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.SensorIOCandi;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.SensorIOPort;
+import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.SparkJoints;
 import com.michaelgrundvig.frc.runtime.subsystems.vision.CameraIO;
 import com.michaelgrundvig.frc.runtime.subsystems.vision.CameraIOPhotonVision;
 import com.michaelgrundvig.frc.runtime.subsystems.vision.CameraIOVisor;
@@ -78,8 +78,16 @@ public final class RobotHardware implements Hardware {
   private final Alert noDrivetrain =
       new Alert(
           "Drive",
+          "unwired",
           "This robot's configuration has no drivetrain wiring (CAN IDs and encoder offsets), so"
               + " the drivetrain stays still. Add it to the robot's entry in Robots.",
+          Alert.Level.HIGH);
+
+  private final Alert drivetrainWithoutRevLib =
+      new Alert(
+          "Drive",
+          "noRevLib",
+          "No REVLib for this WPILib yet, so the drivetrain's SPARKs stay still.",
           Alert.Level.HIGH);
 
   /** The joints and sensors with no wiring, as their alerts name them. */
@@ -87,6 +95,11 @@ public final class RobotHardware implements Hardware {
 
   private final List<String> unwiredSensors = new ArrayList<>();
   private final Alert jointsUnwired = new Alert("Joints", "unwired", "", Alert.Level.HIGH);
+
+  /** Joints on SPARKs, in a build with no REVLib to drive them. */
+  private final List<String> jointsWithoutRevLib = new ArrayList<>();
+
+  private final Alert revLibMissing = new Alert("Joints", "noRevLib", "", Alert.Level.HIGH);
   private final Alert sensorsUnwired = new Alert("Sensors", "unwired", "", Alert.Level.HIGH);
 
   /** The parts a laptop can't reach, as their alert names them. */
@@ -127,6 +140,10 @@ public final class RobotHardware implements Hardware {
       noteOutOfReach("the drivetrain");
       wiring = Optional.empty();
     }
+    if (wiring.isPresent() && isSpark(wiring.get().driveController()) && !SparkJoints.available()) {
+      drivetrainWithoutRevLib.set(true);
+      wiring = Optional.empty();
+    }
     phoenix = wiring.map(reached -> new PhoenixDrivetrain(reached, definition.drivetrain()));
     noDrivetrain.set(phoenix.isEmpty() && definition.drivetrain().wiring().isEmpty());
   }
@@ -134,7 +151,14 @@ public final class RobotHardware implements Hardware {
   @Override
   public DriveHardware drive() {
     if (phoenix.isEmpty()) {
-      return DriveHardware.none();
+      // Systemcore's own IMU is there whatever becomes of the drivetrain.
+      DriveHardware nothing = DriveHardware.none();
+      return DriveHardware.builder()
+          .modules(nothing.modules())
+          .gyro(nothing.gyro())
+          .backupImu(backupImu())
+          .odometryLock(nothing.odometryLock())
+          .build();
     }
     PhoenixDrivetrain drivetrain = phoenix.get();
     return DriveHardware.builder()
@@ -181,12 +205,26 @@ public final class RobotHardware implements Hardware {
       jointsUnwired.set(true);
       return new JointIO() {};
     }
-    return switch (controllers.get(0).controller()) {
+    MechanismWiring.Controller kind = controllers.get(0).controller();
+    if (isSpark(kind) && !SparkJoints.available()) {
+      jointsWithoutRevLib.add(joint.label());
+      revLibMissing.setText(
+          "No REVLib for this WPILib yet, so what's on a SPARK stays still: "
+              + String.join(", ", jointsWithoutRevLib));
+      revLibMissing.set(true);
+      return new JointIO() {};
+    }
+    return switch (kind) {
       case TALON_FX, TALON_FXS ->
           new JointIOTalon(math, joint, ControllerPins.of(definition, joint));
       case SPARK_MAX, SPARK_FLEX ->
-          new JointIOSpark(math, joint, ControllerPins.of(definition, joint));
+          SparkJoints.io(math, joint, ControllerPins.of(definition, joint));
     };
+  }
+
+  private static boolean isSpark(MechanismWiring.Controller controller) {
+    return controller == MechanismWiring.Controller.SPARK_MAX
+        || controller == MechanismWiring.Controller.SPARK_FLEX;
   }
 
   /**
@@ -367,7 +405,9 @@ public final class RobotHardware implements Hardware {
   @Override
   public void close() {
     noDrivetrain.close();
+    drivetrainWithoutRevLib.close();
     jointsUnwired.close();
+    revLibMissing.close();
     sensorsUnwired.close();
     outOfReachAlert.close();
     phoenix.ifPresent(PhoenixDrivetrain::close);

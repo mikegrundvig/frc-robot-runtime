@@ -29,7 +29,7 @@ class AutoPitTest {
   AutoPitTest() {
     autos.add(
         "Left",
-        Start.at("Left start", new Pose2d(3.6, 7.4, Rotation2d.ZERO)),
+        Start.at("Left start", new Pose2d(4.67, -3.37, Rotation2d.PI)),
         () -> Command.noRequirements(coroutine -> {}).named("Left"));
   }
 

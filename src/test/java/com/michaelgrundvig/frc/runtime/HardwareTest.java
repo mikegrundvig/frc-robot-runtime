@@ -1,12 +1,16 @@
 package com.michaelgrundvig.frc.runtime;
 
+import static com.michaelgrundvig.frc.world.robot.MechanismWiring.Controller.SPARK_FLEX;
 import static com.michaelgrundvig.frc.world.robot.MechanismWiring.Controller.SPARK_MAX;
 import static com.michaelgrundvig.frc.world.robot.MechanismWiring.Controller.TALON_FX;
 import static com.michaelgrundvig.frc.world.robot.SensorWiring.CANDI;
 import static com.michaelgrundvig.frc.world.robot.SensorWiring.CANRANGE;
+import static com.michaelgrundvig.frc.world.robot.SwerveWiring.PIGEON_2;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.Rotations;
 
@@ -19,13 +23,14 @@ import com.michaelgrundvig.frc.runtime.hardware.RunsOn;
 import com.michaelgrundvig.frc.runtime.hardware.World;
 import com.michaelgrundvig.frc.runtime.sim.SimulatedHardware;
 import com.michaelgrundvig.frc.runtime.sim.SimulatedWorld;
+import com.michaelgrundvig.frc.runtime.subsystems.drive.GyroIOSystemcore;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.AbsoluteEncoderIOPort;
-import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.JointIOSpark;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.JointIOTalon;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.PdhIORev;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.SensorIOCanRange;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.SensorIOCandi;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.SensorIOPort;
+import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.SparkJoints;
 import com.michaelgrundvig.frc.runtime.subsystems.vision.CameraIO;
 import com.michaelgrundvig.frc.runtime.subsystems.vision.CameraIOPhotonVision;
 import com.michaelgrundvig.frc.runtime.subsystems.vision.CameraIOVisor;
@@ -39,6 +44,8 @@ import com.michaelgrundvig.frc.world.game.Rebuilt;
 import com.michaelgrundvig.frc.world.robot.CameraConfig;
 import com.michaelgrundvig.frc.world.robot.CanBus;
 import com.michaelgrundvig.frc.world.robot.Driven.LimitSwitch;
+import com.michaelgrundvig.frc.world.robot.Drivetrain;
+import com.michaelgrundvig.frc.world.robot.DrivetrainModuleBuilder;
 import com.michaelgrundvig.frc.world.robot.Gearing;
 import com.michaelgrundvig.frc.world.robot.Joint;
 import com.michaelgrundvig.frc.world.robot.MechanismControl;
@@ -171,7 +178,9 @@ class HardwareTest {
                 hardware.sensor(Objects.requireNonNull(sensors.get("pivot lower limit")))) {
       assertThat(hardware).isInstanceOf(RobotHardware.class);
       assertThat(hardware.joint(PIVOT)).isInstanceOf(JointIOTalon.class);
-      assertThat(hardware.joint(ARM)).isInstanceOf(JointIOSpark.class);
+      // Without REVLib in the build, a joint on a SPARK stays still, and an alert says so.
+      assertThat(hardware.joint(ARM).getClass().getSimpleName())
+          .isEqualTo(SparkJoints.available() ? "JointIOSpark" : "");
       assertThatIllegalArgumentException()
           .isThrownBy(() -> hardware.sensor(Objects.requireNonNull(sensors.get("arm lower limit"))))
           .withMessage(
@@ -218,6 +227,58 @@ class HardwareTest {
     assertThat(activeAlerts())
         .as("closed with it")
         .noneMatch(text -> text.startsWith("No wiring for "));
+  }
+
+  /** Systemcore's own IMU is read whether or not the drivetrain is wired: it's on the board. */
+  @Test
+  void systemcoresImuIsReadWithNoDrivetrainWired() {
+    assertThat(ROBOT.backupImu()).isPresent();
+    try (Hardware hardware = onSystemcore(ROBOT)) {
+      assertThat(hardware.drive().gyro().getClass().isAnonymousClass()).isTrue();
+      assertThat(hardware.drive().backupImu()).isInstanceOf(GyroIOSystemcore.class);
+    }
+  }
+
+  /**
+   * A drivetrain on SPARKs, in a build without REVLib, stays still and an alert says so, as a joint
+   * on one does: the rest of the robot still runs.
+   */
+  @Test
+  void aDrivetrainOnSparksWithoutRevLibStaysStillAndAnAlertSaysSo() {
+    assumeThat(SparkJoints.available()).as("REVLib in this build").isFalse();
+    Drivetrain.Module maxSwerve =
+        DrivetrainModuleBuilder.builder(ROBOT.drivetrain().corners().get(0).module())
+            .driveMotor(Motor.NEO_VORTEX)
+            .steerMotor(Motor.NEO_550)
+            .couplingRatio(0)
+            .build();
+    var encoder = MechanismWiring.DATA_PORT.offset(Rotations.of(0));
+    Drivetrain onSparks =
+        Drivetrain.uniform(maxSwerve, Inches.of(10), Inches.of(10))
+            .gyro(PIGEON_2.can(1))
+            .frontLeft(SPARK_FLEX.can(21), SPARK_MAX.can(22), encoder)
+            .frontRight(SPARK_FLEX.can(23), SPARK_MAX.can(24), encoder)
+            .backLeft(SPARK_FLEX.can(25), SPARK_MAX.can(26), encoder)
+            .backRight(SPARK_FLEX.can(27), SPARK_MAX.can(28), encoder);
+    RobotDefinition robot = RobotDefinitionBuilder.builder(ROBOT).drivetrain(onSparks).build();
+
+    try (Hardware hardware = onSystemcore(robot)) {
+      assertThat(hardware.drive().modules())
+          .allMatch(module -> module.getClass().isAnonymousClass());
+      assertThat(activeAlerts())
+          .contains("No REVLib for this WPILib yet, so the drivetrain's SPARKs stay still.")
+          .noneMatch(text -> text.contains("no drivetrain wiring"));
+    }
+  }
+
+  private static Hardware onSystemcore(RobotDefinition robot) {
+    return RobotContainer.hardware(
+        RunMode.REAL,
+        RunsOn.SYSTEMCORE,
+        robot,
+        Optional.empty(),
+        VisorBoards.none(),
+        VisorPorts.ANY_FREE);
   }
 
   /**

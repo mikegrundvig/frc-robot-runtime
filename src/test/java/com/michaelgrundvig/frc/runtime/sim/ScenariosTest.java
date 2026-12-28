@@ -47,7 +47,7 @@ class ScenariosTest {
   private static final List<CameraConfig> CAMERAS = ExampleRobot.SIM.definition().cameras();
 
   /** Where the robot stands for the events: on blue's side, clear of everything. */
-  private static final Pose2d STANDING = new Pose2d(2.0, 4.0, Rotation2d.ZERO);
+  private static final Pose2d STANDING = new Pose2d(6.27, 0.03, Rotation2d.ZERO);
 
   private final List<SimulatedWorld> worlds = new ArrayList<>();
 
@@ -302,7 +302,7 @@ class ScenariosTest {
 
     start("collision", world);
 
-    assertThat(world.truePose().getY()).isCloseTo(4.6, within(1e-9));
+    assertThat(world.truePose().getY()).isCloseTo(0.63, within(1e-9));
     assertThat(read(world.drivetrain().gyro()).accelerationYMetersPerSecSq)
         .isCloseTo(DriveSimulation.HIT_JOLT_METERS_PER_SECOND_SQUARED, within(1e-9));
     assertThat(read(world.drivetrain().backupGyro()).accelerationYMetersPerSecSq)
@@ -316,7 +316,7 @@ class ScenariosTest {
 
     start("shove", world);
 
-    assertThat(world.truePose().getY()).isCloseTo(4.6, within(1e-9));
+    assertThat(world.truePose().getY()).isCloseTo(0.63, within(1e-9));
     GyroIO.GyroIOInputs felt = read(world.drivetrain().gyro());
     assertThat(Math.hypot(felt.accelerationXMetersPerSecSq, felt.accelerationYMetersPerSecSq))
         .isCloseTo(0, within(1e-9));
@@ -406,9 +406,9 @@ class ScenariosTest {
   /** From either side, the robot ends up clear of the nearest bump's ramp, facing its crest. */
   @Test
   void aBumpCrossingSetsTheRobotBeforeTheNearestBumpFacingIt() {
-    for (double x : new double[] {3.0, 6.0}) { // before blue's left bump, and past it
+    for (double x : new double[] {5.27, 2.27}) { // before blue's left bump, and past it
       SimulatedWorld world = world();
-      world.place(new Pose2d(x, 5.5, Rotation2d.fromDegrees(70)));
+      world.place(new Pose2d(x, -1.47, Rotation2d.fromDegrees(-110)));
 
       start("bump-crossing", world);
 
@@ -419,7 +419,7 @@ class ScenariosTest {
           .as("from x = " + x)
           .isCloseTo(bump.depthMeters() / 2 + Faults.BUMP_CLEARANCE_METERS, within(1e-9));
       assertThat(Math.signum(offset))
-          .isEqualTo(Math.signum(bump.acrossOffset(new Translation2d(x, 5.5))));
+          .isEqualTo(Math.signum(bump.acrossOffset(new Translation2d(x, -1.47))));
       assertThat(bump.alongOffset(spot)).isCloseTo(bump.length() / 2, within(1e-9));
       Translation2d ahead = spot.plus(new Translation2d(0.1, world.truePose().getRotation()));
       assertThat(Math.abs(bump.acrossOffset(ahead)))

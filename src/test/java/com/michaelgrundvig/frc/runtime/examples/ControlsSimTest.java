@@ -151,7 +151,7 @@ class ControlsSimTest {
   @Test
   void theShotFeedsOnlyOnceAimedAndAtSpeed() {
     JointSimulation truth = enabled();
-    Pose2d from = new Pose2d(3, 2.5, Rotation2d.ZERO);
+    Pose2d from = new Pose2d(5.27, 1.53, Rotation2d.PI);
     sim.placeAt(from);
     Translation2d hub = Rebuilt.HUB.on(RobotSim.FIELD, Alliance.BLUE).getTranslation();
 

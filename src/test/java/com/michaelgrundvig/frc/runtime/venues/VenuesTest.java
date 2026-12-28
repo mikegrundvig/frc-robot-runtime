@@ -51,7 +51,7 @@ class VenuesTest {
       double moved = Double.parseDouble(layout.substring(x, end).strip()) + tag26Shift;
       layout = layout.substring(0, x) + moved + layout.substring(end);
     }
-    return "{\"format\": 1, \"name\": \"Test venue\", \"kind\": \""
+    return "{\"format\": 2, \"name\": \"Test venue\", \"kind\": \""
         + kind
         + "\", \"base\": \"2026 FRC Rebuilt Welded\", \"layout\": "
         + layout

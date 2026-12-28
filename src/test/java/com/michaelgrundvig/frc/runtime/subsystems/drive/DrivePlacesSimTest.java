@@ -30,10 +30,10 @@ class DrivePlacesSimTest {
   private final SwerveDrive drive = harness.drive;
 
   /** Beside the middle of the field, so blue's and red's images are a short drive apart. */
-  private static final Pose2d MIDDLE = new Pose2d(8.27, 4.03, Rotation2d.ZERO);
+  private static final Pose2d MIDDLE = new Pose2d(0, 0, Rotation2d.PI);
 
-  private static final Place MARK = Place.at("Mark", new Pose2d(6.8, 3.2, Rotation2d.PI));
-  private static final Place AHEAD = Place.at("Ahead", new Pose2d(7.4, 3.2, Rotation2d.PI));
+  private static final Place MARK = Place.at("Mark", new Pose2d(1.47, 0.83, Rotation2d.ZERO));
+  private static final Place AHEAD = Place.at("Ahead", new Pose2d(0.87, 0.83, Rotation2d.ZERO));
 
   @AfterEach
   void tearDown() {
@@ -83,7 +83,7 @@ class DrivePlacesSimTest {
     }
     assertThat(MARK.on(RobotSim.FIELD, Alliance.RED).getX())
         .as("red's Mark is across the field from blue's")
-        .isGreaterThan(9.7);
+        .isLessThan(-1.43);
   }
 
   /** Made before the alliance is known, it is the alliance at the move's start that counts. */
@@ -98,8 +98,8 @@ class DrivePlacesSimTest {
     harness.alliance(Optional.of(Alliance.RED));
     harness.run(go, 6); // the first run's outcome stands until the move runs again
 
-    assertThat(onBlue.getX()).as("started as blue").isCloseTo(6.8, within(0.03));
-    assertThat(truth().getX()).as("the same move again, started as red").isGreaterThan(9.7);
+    assertThat(onBlue.getX()).as("started as blue").isCloseTo(1.47, within(0.03));
+    assertThat(truth().getX()).as("the same move again, started as red").isLessThan(-1.43);
     ended(go).named("drive → Mark").arrived();
   }
 

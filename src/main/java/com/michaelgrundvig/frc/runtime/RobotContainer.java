@@ -57,7 +57,6 @@ import org.wpilib.command3.Scheduler;
 import org.wpilib.driverstation.Gamepad;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.system.Filesystem;
@@ -319,7 +318,7 @@ public final class RobotContainer implements AutoCloseable {
     // field and as unsure as the field is big, so that the first camera measurement wins. The
     // simulated robot is stood in the same spot.
     if (world.isPresent()) {
-      world.get().place(middleOf(field));
+      world.get().place(Pose2d.ZERO);
     }
 
     // Every driven joint. Each is a v3 mechanism that the template builds from the joint's block
@@ -495,10 +494,6 @@ public final class RobotContainer implements AutoCloseable {
   private LocalizationService localizationService(FieldModel field, RobotConfig robot) {
     return new LocalizationService(
         field, definition, robot.localizerOn(field), RobotLoop.PERIOD_SECONDS);
-  }
-
-  private static Pose2d middleOf(FieldModel field) {
-    return new Pose2d(field.length() / 2, field.width() / 2, Rotation2d.ZERO);
   }
 
   // ---- The driver's sticks ----

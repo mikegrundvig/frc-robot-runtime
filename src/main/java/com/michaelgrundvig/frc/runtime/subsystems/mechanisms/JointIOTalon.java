@@ -639,10 +639,10 @@ public final class JointIOTalon implements JointIO {
       return Magnet.NOT_SAID;
     }
     return switch (health.getValue()) {
-      case Magnet_Red -> Magnet.BAD;
+      case Red -> Magnet.BAD;
       // Phoenix calls the word invalid: the CANcoder hasn't said, as far as trusting it goes.
-      case Magnet_Invalid -> Magnet.NOT_SAID;
-      case Magnet_Green, Magnet_Orange -> Magnet.USABLE;
+      case Invalid -> Magnet.NOT_SAID;
+      case Green, Orange -> Magnet.USABLE;
     };
   }
 

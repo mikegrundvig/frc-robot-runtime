@@ -128,7 +128,7 @@ class DriveAssistSimTest {
    */
   @Test
   void itFacesAPlaceWhileStrafingPastIt() {
-    Pose2d start = new Pose2d(2, -6, Rotation2d.ZERO);
+    Pose2d start = new Pose2d(6.27, 10.03, Rotation2d.PI);
     Rotation2d toHub =
         Heading.toward(Rebuilt.HUB)
             .resolve(start, RobotSim.FIELD, Optional.of(Alliance.BLUE))
@@ -137,7 +137,7 @@ class DriveAssistSimTest {
     RobotSim.setEnabled(true);
     DriveAssist aim = drive.facing(Heading.toward(Rebuilt.HUB)).within(Degrees.of(3));
     harness.scheduler.schedule(aim);
-    sticks(0, 1, 0);
+    sticks(0, -1, 0);
     double worstAtSpeed = 0;
     int atSpeed = 0;
     int aimedAtSpeed = 0;
@@ -147,13 +147,13 @@ class DriveAssistSimTest {
           Heading.toward(Rebuilt.HUB)
               .resolve(truth(), RobotSim.FIELD, Optional.of(Alliance.BLUE))
               .orElseThrow();
-      if (truth().getY() > -3.5) {
+      if (truth().getY() < 7.53) {
         worstAtSpeed = Math.max(worstAtSpeed, Math.abs(offBy(now)));
         atSpeed++;
         aimedAtSpeed += aim.aimed().getAsBoolean() ? 1 : 0;
       }
     }
-    assertThat(truth().getY()).as("past the hub, which is at 4.03").isGreaterThan(5.5);
+    assertThat(truth().getY()).as("past the hub, which is at 0").isLessThan(-1.47);
     assertThat(worstAtSpeed).isLessThanOrEqualTo(3.0);
     // Turning with the bearing, it's aimed all the same: the gate asks whether it keeps up.
     assertThat(aimedAtSpeed).as("loops aimed of " + atSpeed + " at speed").isEqualTo(atSpeed);
@@ -170,7 +170,7 @@ class DriveAssistSimTest {
       harness.alliance(Optional.of(alliance));
       boolean red = alliance == Alliance.RED;
       Translation2d hub = Rebuilt.HUB.on(RobotSim.FIELD, alliance).getTranslation();
-      startAt(new Pose2d(red ? 12 : 4, 1, Rotation2d.fromDegrees(90)));
+      startAt(new Pose2d(red ? -3.73 : 4.27, 3.03, Rotation2d.fromDegrees(-90)));
 
       DriveAssist left = drive.facing(Heading.downfield(Degrees.of(20)));
       harness.scheduler.schedule(left);
@@ -185,7 +185,7 @@ class DriveAssistSimTest {
       double toHub = Math.toDegrees(Math.atan2(to.getY(), to.getX()));
       harness.scheduler.cancel(aim);
 
-      assertThat(Math.IEEEremainder(downfield - (red ? 200 : 20), 360))
+      assertThat(Math.IEEEremainder(downfield - (red ? 20 : 200), 360))
           .as(alliance + " 20° left of downfield")
           .isCloseTo(0, within(1.0));
       assertThat(Math.IEEEremainder(truth().getRotation().getDegrees() - toHub, 360))

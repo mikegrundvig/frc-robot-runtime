@@ -17,7 +17,7 @@ import org.wpilib.math.geometry.Transform2d;
 @SimulationTest
 class TerrainSimTest {
   /** Facing the blue left bump from the alliance zone, on its middle. */
-  private static final Pose2d BEFORE_THE_BUMP = new Pose2d(3.0, 5.5, Rotation2d.ZERO);
+  private static final Pose2d BEFORE_THE_BUMP = new Pose2d(5.27, -1.47, Rotation2d.PI);
 
   @RegisterExtension final RobotSim sim = new RobotSim();
 
@@ -59,7 +59,7 @@ class TerrainSimTest {
   void theRampsTiltTheRobotAndOdometryKeepsItsTravel() {
     crossTheBump(Transform2d.ZERO);
 
-    assertThat(sim.simulation().truePose().getX()).as("over the bump").isGreaterThan(5.2);
+    assertThat(sim.simulation().truePose().getX()).as("over the bump").isLessThan(3.07);
     assertThat(error()).as("after crossing, no cameras").isLessThan(0.03);
   }
 }

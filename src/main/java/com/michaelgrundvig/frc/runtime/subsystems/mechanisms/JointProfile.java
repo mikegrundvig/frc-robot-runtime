@@ -3,6 +3,7 @@ package com.michaelgrundvig.frc.runtime.subsystems.mechanisms;
 import com.michaelgrundvig.frc.runtime.lib.timing.RobotLoop;
 import com.michaelgrundvig.frc.world.robot.Travel;
 import org.wpilib.math.trajectory.TrapezoidProfile;
+import org.wpilib.math.trajectory.TrapezoidProfileSample;
 
 /**
  * The profile a joint's position follows toward its goal, a loop at a time: WPILib's {@link
@@ -15,8 +16,8 @@ import org.wpilib.math.trajectory.TrapezoidProfile;
 final class JointProfile {
   private final Travel travel;
 
-  /** The profile, at a share of the cruise. */
-  private TrapezoidProfile profile;
+  /** What the profile keeps to: a share of the cruise, and the acceleration. */
+  private TrapezoidProfile.Constraints limits;
 
   private double fraction = 1;
 
@@ -30,7 +31,7 @@ final class JointProfile {
 
   JointProfile(Travel travel) {
     this.travel = travel;
-    profile = profile(1);
+    limits = limits(1);
   }
 
   /** Its next step starts from where the joint is measured, not from where it had the joint. */
@@ -52,7 +53,7 @@ final class JointProfile {
    */
   double step(double position, double fraction, double at, double velocity) {
     if (fraction != this.fraction) {
-      profile = profile(fraction);
+      limits = limits(fraction);
       this.fraction = fraction;
     }
     if (restart || !Double.isFinite(setpoint.position) || !Double.isFinite(setpoint.velocity)) {
@@ -64,7 +65,8 @@ final class JointProfile {
     goal.velocity = 0;
     double before = setpoint.velocity;
     if (setpoint.position != goal.position || setpoint.velocity != 0) {
-      TrapezoidProfile.State next = profile.calculate(RobotLoop.PERIOD_SECONDS, setpoint, goal);
+      TrapezoidProfileSample next =
+          TrapezoidProfile.generate(limits, setpoint, goal).sampleAt(RobotLoop.PERIOD_SECONDS);
       setpoint.position = next.position;
       setpoint.velocity = next.velocity;
     }
@@ -95,14 +97,14 @@ final class JointProfile {
    * How long it takes from where the joint is to a position, at a share of the cruise, in seconds.
    */
   double secondsTo(double position, double fraction, double at, double velocity) {
-    return profile(fraction)
-        .timeLeftUntil(
+    return TrapezoidProfile.generate(
+            limits(fraction),
             new TrapezoidProfile.State(at, velocity),
-            new TrapezoidProfile.State(travel.goalNear(position, at), 0));
+            new TrapezoidProfile.State(travel.goalNear(position, at), 0))
+        .duration();
   }
 
-  private TrapezoidProfile profile(double fraction) {
-    return new TrapezoidProfile(
-        new TrapezoidProfile.Constraints(travel.cruise() * fraction, travel.acceleration()));
+  private TrapezoidProfile.Constraints limits(double fraction) {
+    return new TrapezoidProfile.Constraints(travel.cruise() * fraction, travel.acceleration());
   }
 }

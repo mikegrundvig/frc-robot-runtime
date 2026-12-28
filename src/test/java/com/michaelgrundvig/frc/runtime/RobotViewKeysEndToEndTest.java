@@ -408,8 +408,10 @@ class RobotViewKeysEndToEndTest {
     Moment.OfWorld world = session.newest().orElseThrow().world();
 
     Moment.OfEstimate estimate = world.estimate().orElseThrow();
-    assertThat(estimate.pose().getX()).isBetween(0.0, RobotSim.FIELD.length());
-    assertThat(estimate.pose().getY()).isBetween(0.0, RobotSim.FIELD.width());
+    assertThat(estimate.pose().getX())
+        .isBetween(-RobotSim.FIELD.length() / 2, RobotSim.FIELD.length() / 2);
+    assertThat(estimate.pose().getY())
+        .isBetween(-RobotSim.FIELD.width() / 2, RobotSim.FIELD.width() / 2);
     assertThat(estimate.spread()).isPresent();
     assertThat(estimate.tally().orElseThrow().accepted()).isPositive();
     assertThat(estimate.tally().orElseThrow().rejected()).isPositive();

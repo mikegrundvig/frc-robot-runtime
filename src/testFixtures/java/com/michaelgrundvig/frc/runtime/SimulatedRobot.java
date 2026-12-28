@@ -172,7 +172,7 @@ public final class SimulatedRobot implements AutoCloseable {
 
   /**
    * Holds the driver's sticks: forward and left as the driver sees them (blue's forward is the
-   * field's +x), and turning counterclockwise, each from -1 to 1.
+   * field's -x), and turning counterclockwise, each from -1 to 1.
    */
   public void sticks(double forward, double left, double turn) {
     driver.setLeftY(-forward);

@@ -9,7 +9,7 @@ This page is for the mentor running the session. Read the safety checklist befor
 
 ## What you need
 
-- **A Windows laptop** with WPILib 2027 alpha 7 (the version the template is on) and the repository
+- **A Windows laptop** with WPILib 2027.1 beta 1 (the version the template is on) and the repository
   checked out. Windows is the computer CTRE supports for this: the CANivore talks to it over USB
   with nothing else to install. Linux needs CTRE's `canivore-usb` kernel module, which CTRE builds
   for Ubuntu and Debian only. macOS can't do it at all: Phoenix has no hardware-attached library for
@@ -24,9 +24,9 @@ This page is for the mentor running the session. Read the safety checklist befor
 
 ## Once: firmware and factory default
 
-Every device has to run 2027 firmware, **26.70.x**, to match the Phoenix version the template uses.
+Every device has to run 2027 firmware, **27.0.x**, to match the Phoenix version the template uses.
 In Tuner X Preview, with the CANivore on the laptop, flash each device (the CANivore first, then
-every Talon FX, CANcoder and the Pigeon 2) to the newest 26.70 firmware Tuner X offers.
+every Talon FX, CANcoder and the Pigeon 2) to the newest 27.0 firmware Tuner X offers.
 
 Then **factory-default each device** in Tuner X. A device that has been on an FRC robot is
 *FRC-locked*, and CTRE requires the lock cleared before a laptop can drive it; a factory default
@@ -41,7 +41,7 @@ clears it.
 - **It's needed anyway.** The robot will need 2027 firmware for Systemcore, so this is work done
   early, not extra.
 
-Alpha firmware changes often. When the template moves to a newer Phoenix, flash again.
+Prerelease firmware changes often. When the template moves to a newer Phoenix, flash again.
 
 Once the devices are on the robot, Tuner X reaches them through the robot program instead
 ([tuner-x.md](tuner-x.md)).
@@ -81,7 +81,7 @@ picks the hardware libraries whenever it sees `-PhwSim` at all, so leave it out 
 ## Enable and drive
 
 **The robot starts disabled, and Pitwall can't enable it.** Pitwall's page
-(http://localhost:5820) shows the robot as a real one, with the ROBOT badge: its status, the Robot
+(http://localhost:5840) shows the robot as a real one, with the ROBOT badge: its status, the Robot
 and World views, live values. It has no Sim view and no Enable, as on a robot.
 
 **Enable from WPILib's simulator GUI**, which opens with `-PhwSim` (`-Pgui=false` leaves it out, for
@@ -160,7 +160,7 @@ Before the first enable, every session:
 |---|---|
 | `the CANivore canivore: not seen` | The laptop doesn't see the CANivore. Check its USB cable and its lights, that Tuner X lists it, and that its name in Tuner X is the name in the robot's definition (`CanBus.canivore("...")`). |
 | Devices print `CAN frame not received`, the CANivore is seen | Wrong CAN IDs, a device unpowered, or a CAN wiring break. Compare the banner's IDs with Tuner X's device list. |
-| `Device firmware could not be retrieved` or a firmware version error | The device isn't on 26.70.x firmware. Flash it in Tuner X Preview. |
+| `Device firmware could not be retrieved` or a firmware version error | The device isn't on 27.0.x firmware. Flash it in Tuner X Preview. |
 | Enabled, but nothing moves; devices are seen | The FRC lock: factory-default the devices in Tuner X. |
 | `UnlicensedFeatureInUse`, or "device may not behave as expected" | A Phoenix Pro feature without a Pro license: a controller written `.foc()`, or FUSED or SYNC CANcoder feedback. Drop `.foc()` and leave the feedback as it is. |
 | `-PhwSim needs Windows or Linux` | macOS has no hardware-attached library. Use a Windows laptop. |

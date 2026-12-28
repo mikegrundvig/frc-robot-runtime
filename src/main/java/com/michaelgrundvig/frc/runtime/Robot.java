@@ -19,6 +19,7 @@ import com.michaelgrundvig.frc.runtime.hardware.Hardware;
 import com.michaelgrundvig.frc.runtime.hardware.PhoenixBuses;
 import com.michaelgrundvig.frc.runtime.hardware.RunsOn;
 import com.michaelgrundvig.frc.runtime.hardware.Simulation;
+import com.michaelgrundvig.frc.runtime.lib.Said;
 import com.michaelgrundvig.frc.runtime.lib.timing.RobotLoop;
 import com.michaelgrundvig.frc.runtime.sim.SimulatorWiring;
 import com.michaelgrundvig.frc.runtime.subsystems.vision.Vision;
@@ -46,12 +47,13 @@ import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.simulation.DriverStationSim;
-import org.wpilib.simulation.RoboRioSim;
+import org.wpilib.simulation.SystemcoreSim;
 import org.wpilib.system.Filesystem;
 import org.wpilib.system.RobotController;
 import org.wpilib.units.measure.Mass;
@@ -215,7 +217,7 @@ public class Robot extends LoggedRobot {
       OptionalInt team =
           HardwareAttached.team(
               Optional.ofNullable(System.getProperty(HardwareAttached.TEAM_PROPERTY)));
-      team.ifPresent(RoboRioSim::setTeamNumber);
+      team.ifPresent(SystemcoreSim::setTeamNumber);
       HardwareAttached.coprocessorLines(robot.coprocessors().size(), team)
           .forEach(line -> System.out.println("Hardware-attached: " + line));
     }
@@ -255,9 +257,32 @@ public class Robot extends LoggedRobot {
     // controls, so the Pitwall page shows them and can undo them. Its events wait until the robot
     // is enabled.
     pendingEvents = startScenario(simulation, simulatorsControls());
+    // Last, once everything the page shows is on it.
+    prepareThePage(pitwall, afterAThrow(mode));
   }
 
   // ---- Starting ----
+
+  /**
+   * Has Pitwall do now what the loop in which its first page opens would do for the first time,
+   * which took that loop about twice the time a loop has on a Systemcore. It's done here because
+   * the robot can't be enabled until its program has started.
+   *
+   * <p>The robot drives the same without its page. So on a robot a throw is reported, with its
+   * stack, and the program starts all the same, as the loop carries on when the page throws there.
+   */
+  static void prepareThePage(Pitwall pitwall, AfterAThrow afterAThrow) {
+    try {
+      pitwall.prepare();
+    } catch (RuntimeException e) {
+      if (afterAThrow == AfterAThrow.ENDS_THE_PROGRAM) {
+        throw e;
+      }
+      DriverStationErrors.reportError(
+          "Getting the Pitwall page ready threw " + Said.withKind(e) + ". The robot carries on",
+          e.getStackTrace());
+    }
+  }
 
   /** Records in the log's metadata exactly which code produced the log. */
   private static void recordWhichCodeThisIs(BuildInfo build) {
@@ -341,7 +366,9 @@ public class Robot extends LoggedRobot {
    * log it replays.
    */
   static List<LogDataReceiver> logReceivers(RunMode mode, Path logFolder) {
-    WPILOGWriter file = new WPILOGWriter(logFolder.toString());
+    // Uncompressed: every tool that reads a log reads it so, and what compressing costs a robot's
+    // loop is unmeasured.
+    WPILOGWriter file = new WPILOGWriter(logFolder.toString()).withNoCompression();
     DashboardStream.OnTheField onTheField = DashboardStream.OnTheField.EVERY_LOOP;
     if (mode == RunMode.REAL) {
       onTheField = DashboardStream.OnTheField.THINNED;
@@ -655,7 +682,7 @@ public class Robot extends LoggedRobot {
    * never enables itself before anyone is watching it, which is why the default start is disabled.
    */
   @Override
-  public void simulationInit() {
+  public void simulationStart() {
     startAsAsked(mode, SimStart.named(Optional.ofNullable(System.getProperty(START_PROPERTY))));
   }
 

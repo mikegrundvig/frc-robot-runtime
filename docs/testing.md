@@ -65,9 +65,9 @@ it quick:
   comment reruns no test, as long as it adds or removes no line (the classes record each line's
   number) and the repository already had uncommitted changes (the first change after a commit
   turns `BuildConstants.DIRTY` from 0 to 1, which the tests see).
-- **Gradle's caches** (`gradle.properties`): the configuration cache skips configuring the
-  projects after the first build, and the build cache hands a task the outputs of an earlier run
-  with the same inputs, such as after undoing an edit.
+- **Gradle's build cache** (`gradle.properties`) hands a task the outputs of an earlier run with
+  the same inputs, such as after undoing an edit. The configuration cache is off, because the
+  current GradleRIO can't be kept in it.
 
 From saving a file to the result, measured on a 16-core Linux desktop while other builds were
 running on it, so a quiet computer may do better and a laptop worse:
@@ -150,7 +150,7 @@ class DrivingSimTest {
 
     sim.run(1.5); // seconds of robot time, loop by loop
 
-    assertThat(sim.drive().getPose().getX()).isGreaterThan(5.0);
+    assertThat(sim.drive().getPose().getX()).as("toward red's wall").isLessThan(3.3);
   }
 }
 ```

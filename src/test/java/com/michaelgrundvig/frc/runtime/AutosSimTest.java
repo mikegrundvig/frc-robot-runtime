@@ -323,7 +323,7 @@ class AutosSimTest {
     sim.loops(3);
 
     assertThat(blue.getTranslation().getDistance(LEFT.getTranslation())).isLessThan(0.02);
-    assertThat(red.getX()).as("red's Left is across the field").isGreaterThan(8.27);
+    assertThat(red.getX()).as("red's Left is across the field").isNegative();
     assertThat(onBlue.status()).isEqualTo(Placement.Status.READY);
     assertThat(onRed.status()).isEqualTo(Placement.Status.READY);
     assertThat(onBlue.start()).as("the start it is on").isEqualTo("Left");
@@ -358,7 +358,7 @@ class AutosSimTest {
     sim.loops(5);
     Pose2d three = sim.simulation().truePose();
 
-    assertThat(one.getY()).isGreaterThan(three.getY() + 4);
+    assertThat(one.getY()).isLessThan(three.getY() - 4);
     assertThat(sim.placement().status()).isEqualTo(Placement.Status.READY);
     assertThat(three.getX()).isCloseTo(one.getX(), within(0.01));
   }

@@ -210,7 +210,7 @@ public final class SparkJointBench implements JointBench {
       this.kind = kind;
       position = poweredOnAt;
       startupControl = ControllerSettings.control(joint);
-      startup = ControllerSettings.spark(robot.math(), joint, startupControl);
+      startup = SparkJoints.settings(robot.math(), joint, startupControl);
       rotations = startup.rotations();
       rotorRatio = startup.rotorRatio();
       hasAbsoluteEncoder = joint.driven().absoluteEncoder().isPresent();

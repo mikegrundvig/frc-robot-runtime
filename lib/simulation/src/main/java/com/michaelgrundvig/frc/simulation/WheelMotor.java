@@ -101,7 +101,7 @@ final class WheelMotor {
   WheelMotor(DCMotor motor, double inertiaKgM2, double gearing) {
     this.motor = motor;
     configuredGearing = gearing;
-    model = Models.singleJointedArmFromPhysicalConstants(motor, inertiaKgM2, gearing);
+    model = Models.angularPositionFromPhysicalConstants(motor, inertiaKgM2, gearing);
     // From the system above: A's speed entry is −G²·Kt/(Kv·R·J) and B's is G·Kt/(R·J), so
     // −Kv · A / B is G.
     double speedFromSpeed = model.getA(1, 1);

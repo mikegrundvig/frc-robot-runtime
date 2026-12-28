@@ -24,7 +24,7 @@ import org.wpilib.system.RobotController;
 @SimulationTest
 @ExtendWith(RobotSim.class)
 class CornerNoiseSimTest {
-  private static final Pose2d STANDING = new Pose2d(2.0, 4.0, Rotation2d.ZERO);
+  private static final Pose2d STANDING = new Pose2d(6.27, 0.03, Rotation2d.PI);
 
   @Test
   void theDefaultIsTheSimulatorsOwnNoise() {

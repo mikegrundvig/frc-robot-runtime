@@ -35,7 +35,7 @@ import org.wpilib.system.RobotController;
 @ExtendWith(RobotSim.class)
 class VisorPathSimTest {
   /** Before blue's hub, turned 45° so that cameras look along the field at tags. */
-  private static final Pose2d START = new Pose2d(1.5, 4.0, Rotation2d.fromDegrees(45));
+  private static final Pose2d START = new Pose2d(6.77, 0.03, Rotation2d.fromDegrees(-135));
 
   private static final double SPEED = 2.0;
 
@@ -43,7 +43,7 @@ class VisorPathSimTest {
   private static Pose2d carried(long nanos) {
     double seconds = Math.max(0, nanos) / 1e9;
     return new Pose2d(
-        START.getX() + SPEED * seconds,
+        START.getX() - SPEED * seconds,
         START.getY(),
         START.getRotation().plus(Rotation2d.fromDegrees(20 * seconds)));
   }

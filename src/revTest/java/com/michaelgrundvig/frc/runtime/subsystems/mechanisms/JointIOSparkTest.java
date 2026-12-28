@@ -79,7 +79,7 @@ class JointIOSparkTest {
   @Test
   void itReadsItsRotorThroughItsGearingFromWhereItRests() {
     JointIOSpark io = io(pivot(31));
-    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNEO(1));
+    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNeo(1));
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
 
     io.updateInputs(inputs);
@@ -121,7 +121,7 @@ class JointIOSparkTest {
                 SensorWiring.Direction.REVERSE,
                 new ControllerPins.OnPin(SensorWiring.Polarity.NORMALLY_CLOSED, true));
     JointIOSpark io = io(pivot(47), pins);
-    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNEO(1));
+    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNeo(1));
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
     LimitSwitchConfigAccessor took = ((SparkMax) io.leader()).configAccessor.limitSwitch;
 
@@ -154,7 +154,7 @@ class JointIOSparkTest {
     RevoluteJoint pivot = pivot(32);
     RobotMath math = ROBOT.with(pivot).math();
     JointIOSpark io = io(pivot);
-    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNEO(1));
+    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNeo(1));
     sim.enable();
     RevMechanism.Settings settings =
         RevMechanism.configure(
@@ -258,15 +258,15 @@ class JointIOSparkTest {
     RevoluteJoint pivot = pivot(29);
     RobotMath math = ROBOT.with(pivot).math();
     JointIOSpark io = io(pivot);
-    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNEO(1));
+    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNeo(1));
     sim.enable();
     MechanismControl control = ControllerSettings.control(pivot);
     MechanismControl tuned =
         MechanismControlBuilder.builder(control)
             .gains(MechanismControlGainsBuilder.builder(control.gains()).kD(2).kS(0.5).build())
             .build();
-    ControllerPlan plan = ControllerSettings.spark(math, pivot, tuned).plan();
-    ControllerPlan untuned = ControllerSettings.spark(math, pivot, control).plan();
+    ControllerPlan plan = SparkJoints.settings(math, pivot, tuned).plan();
+    ControllerPlan untuned = SparkJoints.settings(math, pivot, control).plan();
     double rest = RobotMath.restPosition(PIVOT);
     // The loop has no error, so its output is the robot's volts alone.
     sim.setPosition(rest / (2 * Math.PI) * 25);
@@ -446,7 +446,7 @@ class JointIOSparkTest {
             .build();
     JointIOSpark io = io(pivot(39).absoluteEncoder(REVERSED.closesLoop()).retuned(old -> unhomed));
     SparkMax spark = (SparkMax) io.leader();
-    SparkSim sim = new SparkSim(spark, DCMotor.getNEO(1));
+    SparkSim sim = new SparkSim(spark, DCMotor.getNeo(1));
     sim.enable();
     SparkAbsoluteEncoderSim encoder = new SparkAbsoluteEncoderSim(spark);
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();

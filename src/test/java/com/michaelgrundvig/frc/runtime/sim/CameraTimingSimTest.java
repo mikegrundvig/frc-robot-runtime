@@ -42,12 +42,12 @@ class CameraTimingSimTest {
    * Before blue's hub, turned 45° so that two of the robot's corner cameras look along the field:
    * one back at the tags on blue's wall, one ahead at the hub's.
    */
-  private static final Pose2d START = new Pose2d(1.5, 4.0, Rotation2d.fromDegrees(45));
+  private static final Pose2d START = new Pose2d(6.77, 0.03, Rotation2d.fromDegrees(-135));
 
   /** Where the robot is carried to, this long after it set off. */
   private static Pose2d carried(long nanos) {
     return new Pose2d(
-        START.getX() + SPEED * Math.max(0, nanos) / 1e9, START.getY(), START.getRotation());
+        START.getX() - SPEED * Math.max(0, nanos) / 1e9, START.getY(), START.getRotation());
   }
 
   @Test
@@ -122,7 +122,7 @@ class CameraTimingSimTest {
           Pose3d robot =
               TagSolver.robotFromCamera(
                   new Pose3d(seen.getTranslation(), seen.getRotation()), mount);
-          along.add(robot.getX() - carried(frame.timestampNanos() - setOff).getX());
+          along.add(carried(frame.timestampNanos() - setOff).getX() - robot.getX());
         }
       }
     }

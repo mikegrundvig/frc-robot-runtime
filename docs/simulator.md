@@ -9,10 +9,10 @@ can be trusted, number by number. AdvantageScope shows the field, the robot, and
 ([below](#see-it-in-advantagescope)), and so does Pitwall's
 [World view](#seeing-it-the-world-view).
 
-Pitwall's page drives the simulator from its *Sim* view (http://localhost:5820/#sim): the Driver
+Pitwall's page drives the simulator from its *Sim* view (http://localhost:5840/#sim): the Driver
 Station, joysticks from the keyboard or a gamepad, pausing and stepping, Stop, and failing the
 robot's parts live, which WPILib's simulator GUI can't do. The view is a client of the simulator's
-API (http://localhost:5820/api/simulator), below, which anything else that speaks HTTP can use too.
+API (http://localhost:5840/api/simulator), below, which anything else that speaks HTTP can use too.
 
 | Job | Command |
 |---|---|
@@ -21,7 +21,7 @@ API (http://localhost:5820/api/simulator), below, which anything else that speak
 | Disabled, with no alliance station, like a real robot | `./gradlew run -PstartDisabled` |
 | In a scenario: a fault, or something that happens to the robot | `./gradlew run -Pscenario=collision` |
 | List the scenarios | `./gradlew scenarios` |
-| Beside another simulator, with Pitwall on another port (a page open on 5820 would drive whichever answers there) | `./gradlew run -Ppitwall.port=5920` |
+| Beside another simulator, with Pitwall on another port (a page open on 5840 would drive whichever answers there) | `./gradlew run -Ppitwall.port=5920` |
 | Not the simulator: a robot's real CTRE devices, driven from this laptop ([bench.md](bench.md)) | `./gradlew run -PhwSim -Probot=chassis` |
 
 **WPILib's simulator GUI is off unless you ask for it** with `-Pgui` (and `-Pgui=false` is the
@@ -42,7 +42,7 @@ enabled, as it always has: the GUI's keyboard drives it at once, and the GUI is 
 disable it. `-PstartDisabled` starts it as a real robot starts, before its Driver Station connects:
 disabled, with no station or mode.
 
-**The GUI and the API's joysticks don't mix.** Read in alpha-7's `DriverStationGui.cpp`
+**The GUI and the API's joysticks don't mix.** Read in 2027 alpha 7's `DriverStationGui.cpp`
 (`DriverStationExecute`): while the Driver Station is attached and not in autonomous, the GUI
 writes all six joysticks every frame, zeros for a slot it has no device for, and announces new
 data every 20 ms. Its *Zero disconnected joysticks* setting doesn't stop that: the check tests the
@@ -58,12 +58,16 @@ draws the robot for it from `Robots.java`. A layout in the repository puts it al
 
 **Once, on each laptop:**
 
-1. Install AdvantageScope v27.0.0-alpha-6, the newest release, which works with the AdvantageKit in
-   `vendordeps/` (27.0.0-alpha-7).
-2. **App > Use Custom Assets Folder** (**AdvantageScope >** on a Mac), and choose the
+1. Install AdvantageScope v27.0.0-beta-2, which works with the AdvantageKit in `vendordeps/`
+   (27.0.0-beta-1).
+2. **App > Show Preferences...** (**AdvantageScope > Settings...** on a Mac), and set *Coordinate
+   System* to **Center/Red**. WPILib's poses are measured from the field's center since the 2027
+   beta, but AdvantageScope still takes them from the blue wall's corner on the 2026 field and
+   older ones, which draws the robot in the wrong place. A 2027 field needs no setting.
+3. **App > Use Custom Assets Folder** (**AdvantageScope >** on a Mac), and choose the
    repository's `ascope_assets/` folder. The robot's model arrives with every `git pull` from then
    on; AdvantageScope rereads the folder every five seconds.
-3. **File > Import Layout...**, and choose `layouts/advantagescope.json`. AdvantageScope warns
+4. **File > Import Layout...**, and choose `layouts/advantagescope.json`. AdvantageScope warns
    when the layout came from another version; it was exported for this one.
 
 **Then:** `./gradlew run`, and **File > Connect to Simulator > NetworkTables (AdvantageKit)**.
@@ -484,7 +488,7 @@ them: the model's README.
 
 ## Seeing it: the *World* view
 
-Pitwall's *World* view (http://localhost:5820/#world) draws what the robot program believes, beside
+Pitwall's *World* view (http://localhost:5840/#world) draws what the robot program believes, beside
 what the simulator knows: the robot where localization puts it, its uncertainty as a dashed
 ellipse, and the truth as a dashed ghost, so the gap a fault opens shows as it opens. Each camera's
 sight lines to the tags it saw are solid where the estimator accepted the measurement and dashed
@@ -569,6 +573,10 @@ power it leaves out, and the truth suite's known gaps (below) say by how much
   step. Nothing reads it yet: the physics gives none, and the closed form takes it once a real
   module's scrub is measured, as a torque against the motion that can stop the module
   (`CurrentLimitedMotor` says how).
+- **Turning a module turns its drive's motor**, by the definition's coupling ratio, as an MK4-style
+  module's bevel gear does. The robot's code allows for it with the steering's speed and angle as it
+  last heard them, so a wheel is driven, and read, a little wrong while its module speeds up or
+  slows down, as on a robot. The drive's torque turning the module back is left out.
 - **The joints in closed form.** Each driven joint is its plant (`JointPlant`): its motors through
   its gearing, held to their current limit, its inertia, gravity and hard stops, stepped every
   millisecond as its motor controller runs. No joint pushes on another, or on the chassis.

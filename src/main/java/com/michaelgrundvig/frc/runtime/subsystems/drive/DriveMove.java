@@ -188,7 +188,7 @@ public final class DriveMove implements Command {
   }
 
   static DriveMove turnTo(SwerveDrive drive, Rotation2d heading) {
-    String name = String.format(Locale.ROOT, "drive → %.1f°", heading.getDegrees());
+    String name = "drive → " + shown(heading);
     return new DriveMove(
         drive, new DriveTask.TurnTo(heading), name, OptionalDouble.empty(), Optional.empty());
   }
@@ -272,17 +272,19 @@ public final class DriveMove implements Command {
     if (end == null) {
       return joined;
     }
-    return joined + String.format(Locale.ROOT, " %.1f°", end.getRotation().getDegrees());
+    return joined + " " + shown(end.getRotation());
   }
 
   /** A pose as a move's name shows it: "(2.00, 1.00) 90.0°". */
   private static String shown(Pose2d pose) {
     return String.format(
-        Locale.ROOT,
-        "(%.2f, %.2f) %.1f°",
-        pose.getX(),
-        pose.getY(),
-        pose.getRotation().getDegrees());
+        Locale.ROOT, "(%.2f, %.2f) %s", pose.getX(), pose.getY(), shown(pose.getRotation()));
+  }
+
+  /** A heading to a tenth of a degree. One a hair below zero is shown as 0.0, not -0.0. */
+  private static String shown(Rotation2d heading) {
+    double tenths = Math.round(heading.getDegrees() * 10);
+    return String.format(Locale.ROOT, "%.1f°", tenths / 10 + 0.0);
   }
 
   // ---- Its options and its gates ----

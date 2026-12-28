@@ -145,8 +145,8 @@ class RobotContainerSimTest {
 
     pressBack();
 
-    assertThat(turned).isCloseTo(-150, within(0.5));
-    assertThat(Math.abs(headingDegrees())).as("red faces -x").isCloseTo(180, within(1e-6));
+    assertThat(turned).isCloseTo(30, within(0.5));
+    assertThat(headingDegrees()).as("red faces +x").isCloseTo(0, within(1e-6));
   }
 
   /**
@@ -163,8 +163,8 @@ class RobotContainerSimTest {
     double wrong = headingDegrees();
     sim.run(1.0);
 
-    assertThat(Math.abs(wrong)).isCloseTo(180, within(0.5));
-    assertThat(headingDegrees()).isCloseTo(-150, within(1.0));
+    assertThat(wrong).isCloseTo(0, within(0.5));
+    assertThat(headingDegrees()).isCloseTo(30, within(1.0));
     assertThat(
             sim.robot()
                 .drive()
@@ -228,11 +228,11 @@ class RobotContainerSimTest {
     sim.run(1.5);
 
     Pose2d pose = sim.robot().drive().getPose();
-    assertTrue(pose.getX() > start.getX() + 2.0, "toward red's wall: now at x=" + pose.getX());
+    assertTrue(pose.getX() < start.getX() - 2.0, "toward red's wall: now at x=" + pose.getX());
     assertEquals(start.getY(), pose.getY(), 0.05, "straight ahead");
   }
 
-  /** The red drivers stand at the other end, so their forward is the field's -x. */
+  /** The red drivers stand at the other end, so their forward is the field's +x. */
   @Test
   void theLeftStickDrivesAwayFromTheRedDrivers() {
     RobotSim.station(AllianceStationID.RED_2);
@@ -242,7 +242,7 @@ class RobotContainerSimTest {
     sim.run(1.5);
 
     Pose2d pose = sim.robot().drive().getPose();
-    assertTrue(pose.getX() < start.getX() - 2.0, "toward blue's wall: now at x=" + pose.getX());
+    assertTrue(pose.getX() > start.getX() + 2.0, "toward blue's wall: now at x=" + pose.getX());
     assertEquals(start.getY(), pose.getY(), 0.05, "straight ahead");
   }
 
@@ -329,7 +329,7 @@ class RobotContainerSimTest {
 
     sim.loops(1);
 
-    assertThat(sim.robot().drive().getPose().getX()).isCloseTo(FIELD.length() / 2, within(1e-9));
+    assertThat(sim.robot().drive().getPose().getX()).isCloseTo(0, within(1e-9));
     assertThat(sim.robot().matchField().allianceStation()).isEqualTo("Unknown");
     assertThat(sim.robot().matchField().placement().status())
         .isEqualTo(Placement.Status.ALLIANCE_UNKNOWN);

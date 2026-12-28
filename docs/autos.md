@@ -12,7 +12,7 @@ command. This is the guide's robot ([mechanisms](mechanisms.md#where-behavior-go
 its first auto, from `runtime/src/main/java/com/michaelgrundvig/frc/runtime/ExampleControls.java`:
 
 ```java fragment
-private static final Place PICKUP = Place.at("Pickup", new Pose2d(2, 6, Rotation2d.ZERO));
+private static final Place PICKUP = Place.at("Pickup", new Pose2d(6.25, -2, Rotation2d.PI));
 autos.add("Grab one", Rebuilt.STARTS.center(), this::grabOne);
 
 /** Drives to the pickup with the intake running, then brings the intake in. */

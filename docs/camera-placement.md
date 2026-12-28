@@ -286,8 +286,8 @@ out (inside a field element), 3 counts it three times (where the robot scores).
 
 ```csv
 # name, x min, y min, x max, y max, weight
-Field element, 7.5, 3.5, 9.0, 4.5, 0
-Scoring, 1.0, 2.0, 3.0, 6.0, 3
+Field element, -0.73, -0.47, 0.77, 0.53, 0
+Scoring, 5.27, -1.97, 7.27, 2.03, 3
 ```
 
 ## An example: the template's robot on 2026's field

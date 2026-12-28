@@ -1,6 +1,8 @@
 package com.michaelgrundvig.frc.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.Radians;
@@ -17,6 +19,8 @@ import com.michaelgrundvig.frc.pitwall.experiment.Profiles;
 import com.michaelgrundvig.frc.pitwall.experiment.Rig;
 import com.michaelgrundvig.frc.pitwall.experiment.Run;
 import com.michaelgrundvig.frc.pitwall.experiment.StepResponse;
+import com.michaelgrundvig.frc.pitwall.scene.Layer;
+import com.michaelgrundvig.frc.pitwall.scene.Scene;
 import com.michaelgrundvig.frc.world.robot.DrivetrainControl;
 import io.avaje.jsonb.Jsonb;
 import java.io.ByteArrayOutputStream;
@@ -32,6 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -242,6 +247,30 @@ class PitwallRobotTest {
         DriverStationSim.notifyNewData();
       }
     }
+  }
+
+  /**
+   * A robot starts without its page rather than not at all, so what a page's scene throws as it's
+   * got ready is reported there. In the simulator it ends the program, so that a bug fails there.
+   */
+  @Test
+  void aPageThatThrowsAsItIsGotReadyStopsTheSimulatorAndNotARobot() {
+    AtomicInteger described = new AtomicInteger();
+    Layer throwsTheSecondTime =
+        Layer.of(
+            "broken",
+            "Broken",
+            scene -> {
+              if (described.incrementAndGet() > 1) {
+                throw new IllegalStateException("described again");
+              }
+            });
+    pitwall.scenes().add(Scene.named("broken", "Broken").layer(throwsTheSecondTime));
+
+    assertThatCode(() -> Robot.prepareThePage(pitwall, Robot.AfterAThrow.CARRIES_ON))
+        .doesNotThrowAnyException();
+    assertThatThrownBy(() -> Robot.prepareThePage(pitwall, Robot.AfterAThrow.ENDS_THE_PROGRAM))
+        .hasMessage("described again");
   }
 
   /** The page's event stream's first event, its snapshot, as the robot loop sends it. */

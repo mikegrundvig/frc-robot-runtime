@@ -78,7 +78,7 @@ class RobotLoopSimTest {
         .as("the joints written as the loop goes on")
         .endsWith("Commands", "Outputs");
     assertThat(counted[0]).as("the other command ran every loop").isEqualTo(countedAtTheThrow + 25);
-    assertThat(sim.drive().getPose().getX() - xAtTheThrow).as("driving on").isGreaterThan(0.5);
+    assertThat(xAtTheThrow - sim.drive().getPose().getX()).as("driving on").isGreaterThan(0.5);
     assertThat(raised())
         .singleElement()
         .asString()
@@ -279,9 +279,9 @@ class RobotLoopSimTest {
 
     return new Seen(
         countedBroken - countedBefore == loops,
-        xBroken - xBefore > 0.05,
+        xBefore - xBroken > 0.05,
         Math.abs(hoodBroken - hoodBefore) > Math.toRadians(1),
-        sim.drive().getPose().getX() - xBroken > 0.5,
+        xBroken - sim.drive().getPose().getX() > 0.5,
         lob.arrived());
   }
 

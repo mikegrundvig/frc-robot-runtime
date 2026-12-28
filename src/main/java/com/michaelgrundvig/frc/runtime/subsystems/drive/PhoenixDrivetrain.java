@@ -4,7 +4,6 @@ import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.SignalLogger;
 import com.michaelgrundvig.frc.runtime.lib.phoenix.PhoenixMechanism;
 import com.michaelgrundvig.frc.runtime.lib.phoenix.PhoenixStartup;
-import com.michaelgrundvig.frc.runtime.lib.wiring.CanPorts;
 import com.michaelgrundvig.frc.world.robot.CanBus;
 import com.michaelgrundvig.frc.world.robot.Drivetrain;
 import com.michaelgrundvig.frc.world.robot.MechanismWiring;
@@ -15,11 +14,11 @@ import java.util.concurrent.locks.Lock;
 
 /**
  * The drivetrain's hardware: four modules, each a TalonFX driving the wheel, a TalonFX turning it,
- * and a CANcoder reading its angle, or REV's SPARKs ({@link ModuleIOSpark}); a Pigeon 2; and the
+ * and a CANcoder reading its angle, or REV's SPARKs ({@code ModuleIOSpark}); a Pigeon 2; and the
  * thread that reads the CTRE devices at 250 Hz for odometry. Built on the robot from its wiring;
  * the simulator and replay never touch it.
  *
- * <p>Needs Phoenix 6 26.70 or later on the devices (firmware 26.70) for WPILib 2027 alpha 7.
+ * <p>Needs firmware 27.0 on the devices, for Phoenix 6 27.0.0-beta-1 and WPILib 2027.1 beta 1.
  *
  * <p>Phoenix's own signal log (a {@code .hoot} file) is off: on Systemcore it would otherwise start
  * in every session, a second writer on the USB drive beside the AdvantageKit log, which is the
@@ -94,16 +93,7 @@ public final class PhoenixDrivetrain implements AutoCloseable {
       return new ModuleIOTalonFX(
           module, bus, hardware, hardware.couplingRatio(), odometry, startup);
     }
-    // SPARKs are on one of Systemcore's own CAN ports: a drivetrain of SPARKs on a CANivore is
-    // refused by the robot's definition before this is built.
-    CanBus.Port port = (CanBus.Port) wiring.canBus();
-    return new ModuleIOSpark(
-        module,
-        CanPorts.of(port.port()),
-        wiring.driveController(),
-        wiring.steerController(),
-        hardware,
-        startup);
+    return SparkModules.module(module, wiring, hardware, startup);
   }
 
   /** The modules: front left, front right, back left, back right. */

@@ -28,7 +28,7 @@ class CurrentLimitedMotorTest {
   @Test
   void belowItsLimitItMovesExactlyAsWpilibsModel() {
     LinearSystem<N2, N1, N2> plant =
-        Models.singleJointedArmFromPhysicalConstants(MOTOR, INERTIA_KG_M2, GEARING);
+        Models.angularPositionFromPhysicalConstants(MOTOR, INERTIA_KG_M2, GEARING);
     Matrix<N2, N1> state = VecBuilder.fill(0, 0);
 
     for (double volts : new double[] {12, -6, 3, 0}) {

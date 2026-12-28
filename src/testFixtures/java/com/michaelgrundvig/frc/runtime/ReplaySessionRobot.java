@@ -109,7 +109,7 @@ final class ReplaySessionRobot extends Robot {
    * Station's data as that loop began: the replay must call it on the same loop.
    */
   @Override
-  public void utilityInit() {
+  public void utilityStart() {
     Logger.recordOutput("Session/UtilityInits", (double) ++utilityInits);
   }
 

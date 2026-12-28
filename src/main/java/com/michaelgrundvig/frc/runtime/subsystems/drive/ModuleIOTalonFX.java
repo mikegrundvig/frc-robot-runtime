@@ -512,10 +512,10 @@ final class ModuleIOTalonFX implements ModuleIO {
    */
   static MagnetHealth magnetHealth(MagnetHealthValue said) {
     return switch (said) {
-      case Magnet_Green -> MagnetHealth.GREEN;
-      case Magnet_Orange -> MagnetHealth.ORANGE;
-      case Magnet_Red -> MagnetHealth.RED;
-      case Magnet_Invalid -> MagnetHealth.NOT_SAID;
+      case Green -> MagnetHealth.GREEN;
+      case Orange -> MagnetHealth.ORANGE;
+      case Red -> MagnetHealth.RED;
+      case Invalid -> MagnetHealth.NOT_SAID;
     };
   }
 

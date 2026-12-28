@@ -43,10 +43,9 @@ import org.wpilib.math.filter.Debouncer.DebounceType;
  * rest following it.
  *
  * <p><b>Its settings</b> all come from the REV helper ({@link RevMechanism}), which works them out
- * from the robot's definition, the joint's wiring and its control ({@link
- * ControllerSettings#spark}), as a TalonFX's come from the Phoenix helper. No setting is typed in
- * here. They are saved on each SPARK at startup, because a SPARK that browns out falls back to what
- * is saved on it.
+ * from the robot's definition, the joint's wiring and its control ({@link SparkJoints#settings}),
+ * as a TalonFX's come from the Phoenix helper. No setting is typed in here. They are saved on each
+ * SPARK at startup, because a SPARK that browns out falls back to what is saved on it.
  *
  * <p><b>What it asks of the leader.</b> A SPARK's loop runs only the joint's kP (and kI). A
  * position goes to that loop as the profile's point, with a feedforward in volts that the robot
@@ -220,7 +219,7 @@ public final class JointIOSpark implements JointIO {
    * @param math what the robot's definition derives: the joint's drive, ratios and encoder
    * @param joint the joint. Its block must name its control and its motors' SPARKs.
    * @throws IllegalArgumentException for a joint whose motors aren't wired, and for what its
-   *     settings refuse ({@link ControllerSettings#spark})
+   *     settings refuse ({@link SparkJoints#settings})
    */
   public JointIOSpark(RobotMath math, Joint joint) {
     this(math, joint, ControllerPins.NONE);
@@ -261,7 +260,7 @@ public final class JointIOSpark implements JointIO {
     }
     MechanismWiring.Device wiredLeader = wired.get(0);
     controller = wiredLeader.controller();
-    settingsFor = control -> ControllerSettings.spark(math, joint, control);
+    settingsFor = control -> SparkJoints.settings(math, joint, control);
     tuned = ControllerSettings.control(joint);
     settings = settingsFor.apply(tuned);
     // The definition requires a SPARK to be on one of Systemcore's own CAN ports.

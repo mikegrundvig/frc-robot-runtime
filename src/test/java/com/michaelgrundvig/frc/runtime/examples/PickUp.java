@@ -32,9 +32,9 @@ final class PickUp {
           // @start region=path
           DriveMove leg =
               drive.follow(
-                  Keyframe.at(new Pose2d(3, 1, Rotation2d.ZERO)),
-                  Keyframe.at(new Pose2d(5, 2, Rotation2d.CCW_90DEG)).named("pickup"),
-                  Keyframe.at(new Pose2d(7, 2, Rotation2d.PI)));
+                  Keyframe.at(new Pose2d(5.27, 3.03, Rotation2d.PI)),
+                  Keyframe.at(new Pose2d(3.27, 2.03, Rotation2d.CW_90DEG)).named("pickup"),
+                  Keyframe.at(new Pose2d(1.27, 2.03, Rotation2d.ZERO)));
           co.fork(leg); // drive the path...
           co.waitUntil(leg.passed("pickup")); // ...and as it passes pickup,
           co.await(pivot.goTo(PIVOT_OUT)); // swing the intake out

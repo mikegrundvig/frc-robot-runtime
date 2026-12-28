@@ -72,7 +72,7 @@ class ImageVerdictsTest {
           List.of(),
           List.of(),
           List.of());
-  private static final Pose2d ROBOT = new Pose2d(2.5, 4.1, Rotation2d.fromDegrees(10));
+  private static final Pose2d ROBOT = new Pose2d(5.77, -0.07, Rotation2d.fromDegrees(-170));
   private static final long T0 = 1_000_000_000L;
   private static final long LOOP_NANOS = 20_000_000L;
 

@@ -65,7 +65,8 @@ and the accelerometer doesn't feel is the wheels sliding (`SlipCheck`). That nee
 to read along the robot's axes, and a Pigeon 2's doesn't follow the mount pose set in Phoenix Tuner
 X: it reads along its own case (CTRE's Pigeon 2.0 User's Guide, "Enclosure Orientated Signals"),
 which the drivetrain's code turns into the robot's axes by the orientation the robot's definition
-gives the Pigeon. Systemcore's onboard IMU reads along its board, turned the same way by its own.
+gives the Pigeon. Systemcore's onboard IMU reads its acceleration a quarter turn from its angles; the
+code lines the two up, then turns both by that IMU's own orientation.
 An orientation that's wrong, or an IMU turned on its mount since, makes every change of speed read
 sideways or backwards, and the robot would doubt its wheels whenever it speeds up. So until an
 IMU's `ImuMount.accelerometerChecked` is true, its accelerometer is compared with the wheels by
@@ -83,6 +84,7 @@ Pigeon 2, `PIGEON_2.can(CANIVORE, 1).at(mount)`, and the backup's on the robot,
 - **How it's turned:** `orientation`, the rotation that takes the axes printed on the IMU into the
   robot's (forward, left, up). Level with x forward and z up is `Rotation3d.ZERO`; turned to face
   left, `new Rotation3d(0, 0, Math.PI / 2)`; upside down, `new Rotation3d(Math.PI, 0, 0)`.
+  Systemcore's IMU, lying flat, has its x axis toward the edge with the RSL connector.
 
 The Pigeon's own yaw, pitch, and roll follow its mount pose, which the program sends it from the
 same orientation each time it starts, so the two can't disagree. Its accelerometer reads along its

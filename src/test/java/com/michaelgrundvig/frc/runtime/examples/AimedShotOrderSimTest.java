@@ -58,7 +58,7 @@ class AimedShotOrderSimTest {
     sim.controls(ExampleControls::new);
     RobotSim.setEnabled(true);
     Translation2d hub = Rebuilt.HUB.on(RobotSim.FIELD, Alliance.BLUE).getTranslation();
-    Translation2d from = new Translation2d(3, 2.5);
+    Translation2d from = new Translation2d(5.27, 1.53);
     Rotation2d towardTheHub =
         new Rotation2d(Math.atan2(hub.getY() - from.getY(), hub.getX() - from.getX()));
     sim.placeAt(new Pose2d(from, towardTheHub));

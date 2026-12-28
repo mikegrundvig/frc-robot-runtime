@@ -51,8 +51,8 @@ class ExplorerSimTest {
   private static final double SIDE =
       ExampleRobot.SIM.definition().body().bumperWidth().baseUnitMagnitude() / 2;
 
-  private static final double LENGTH = RobotSim.FIELD.length();
-  private static final double WIDTH = RobotSim.FIELD.width();
+  private static final double HALF_LENGTH = RobotSim.FIELD.length() / 2;
+  private static final double HALF_WIDTH = RobotSim.FIELD.width() / 2;
 
   @RegisterExtension final RobotSim sim = new RobotSim();
 
@@ -137,8 +137,14 @@ class ExplorerSimTest {
     for (double[] corner :
         new double[][] {{REACH, SIDE}, {REACH, -SIDE}, {-REACH, SIDE}, {-REACH, -SIDE}}) {
       Pose2d at = robot.transformBy(new Transform2d(corner[0], corner[1], Rotation2d.ZERO));
-      pastX = Math.abs(pastX) > Math.abs(over(at.getX(), LENGTH)) ? pastX : over(at.getX(), LENGTH);
-      pastY = Math.abs(pastY) > Math.abs(over(at.getY(), WIDTH)) ? pastY : over(at.getY(), WIDTH);
+      pastX =
+          Math.abs(pastX) > Math.abs(over(at.getX(), HALF_LENGTH))
+              ? pastX
+              : over(at.getX(), HALF_LENGTH);
+      pastY =
+          Math.abs(pastY) > Math.abs(over(at.getY(), HALF_WIDTH))
+              ? pastY
+              : over(at.getY(), HALF_WIDTH);
     }
     if (pastX != 0 || pastY != 0) {
       robot = new Pose2d(robot.getX() - pastX, robot.getY() - pastY, robot.getRotation());
@@ -148,18 +154,16 @@ class ExplorerSimTest {
     for (double across : new double[] {SIDE, 0, -SIDE}) {
       Pose2d at = robot.transformBy(new Transform2d(REACH, across, Rotation2d.ZERO));
       touching |=
-          at.getX() <= 0.01
-              || at.getX() >= LENGTH - 0.01
-              || at.getY() <= 0.01
-              || at.getY() >= WIDTH - 0.01;
+          Math.abs(at.getX()) >= HALF_LENGTH - 0.01 || Math.abs(at.getY()) >= HALF_WIDTH - 0.01;
     }
     sensors.trip(FRONT_BUMPER, touching);
     sim.loop();
     return touching;
   }
 
-  /** How far a point is past a wall at 0 or at {@code far}: negative past 0, 0 between. */
-  private static double over(double at, double far) {
-    return at < 0 ? at : at > far ? at - far : 0;
+  /** How far a point is past a wall this far either side of the middle: 0 between them. */
+  private static double over(double at, double wall) {
+    double past = Math.max(0, Math.abs(at) - wall);
+    return Math.copySign(past, at);
   }
 }

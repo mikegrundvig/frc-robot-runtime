@@ -109,6 +109,22 @@ public abstract class JointIOConformance {
    */
   private static final double ROOMY_AMPS = 200;
 
+  /** How far over a current limit a held current may read, as a share of the limit. */
+  private static final double LIMIT_SHARE_OVER = 1.15;
+
+  /**
+   * The least current a motor held at a limit draws while still driven, as a share of the limit.
+   * Every bench reads at least a quarter of the limit under it; this is well under that.
+   */
+  private static final double DRIVEN_SHARE_OF_THE_LIMIT = 0.1;
+
+  /**
+   * The least voltage across a motor held at a limit while still driven. A stalled motor's winding
+   * passes a limit's current at under a volt (0.65 V for a Kraken at 26 A); this is well under
+   * that.
+   */
+  private static final double DRIVEN_VOLTS = 0.3;
+
   /**
    * The pivot's soft limits in the scenarios that give it some, in radians: just inside its stops,
    * at 0 and 2.36 rad, with its named places between them.
@@ -959,9 +975,7 @@ public abstract class JointIOConformance {
     eventually("the motor stalls", () -> inputs.statorCurrentAmps > 45);
     io.retune(tuned.withStatorLimit(Amps.of(30)).withSupplyLimit(Amps.of(35)));
     io.setVoltage(6);
-    settles(
-        "J18: the tuned stator limit",
-        () -> inputs.statorCurrentAmps < 30 * 1.15 && inputs.statorCurrentAmps > 30 * 0.6);
+    settles("J18: the tuned stator limit", () -> heldUnderTheLimitAndStillDriven(30));
 
     assertThat(rate).as("J18: kI's rate, in volts a second").isCloseTo(0.6, within(0.2));
     assertThat(rateTunedAway).as("J18: a kI tuned back to nothing").isCloseTo(0, within(0.1));
@@ -970,6 +984,26 @@ public abstract class JointIOConformance {
           "J18: the tuned supply limit",
           () -> Math.abs(rig().supplyLimitAmps().orElse(Double.NaN) - 35) < 0.5);
     }
+  }
+
+  /**
+   * Whether a stalled motor, asked for more volts than its current limit lets through, is held at
+   * or under the limit and is still being driven: some current through it and some volts across it.
+   *
+   * <p>There is no tight lower bound on the current. Each controller holds a stall at the limit in
+   * its own way: the simulated TalonFXS cuts to about 8 A under a 30 A limit and climbs back
+   * slowly, about half an amp a loop, to settle near 21 A. What matters here is that the tuned
+   * limit is in force, not how fast a controller climbs back toward it. Off would be no current and
+   * no volts.
+   *
+   * @param limitAmps the stator limit the retune put in force
+   */
+  private boolean heldUnderTheLimitAndStillDriven(double limitAmps) {
+    double amps = inputs.statorCurrentAmps;
+    double volts = rig().motorVolts(LEADER);
+    boolean underTheLimit = amps < limitAmps * LIMIT_SHARE_OVER;
+    boolean stillDriven = amps > limitAmps * DRIVEN_SHARE_OF_THE_LIMIT && volts > DRIVEN_VOLTS;
+    return underTheLimit && stillDriven;
   }
 
   /**

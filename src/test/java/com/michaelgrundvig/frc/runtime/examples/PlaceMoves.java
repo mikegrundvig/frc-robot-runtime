@@ -17,7 +17,7 @@ final class PlaceMoves {
   private PlaceMoves() {}
 
   // @start region=places
-  static final Place PICKUP = Place.at("Pickup", new Pose2d(5, 2, Rotation2d.CCW_90DEG));
+  static final Place PICKUP = Place.at("Pickup", new Pose2d(3.27, 2.03, Rotation2d.CW_90DEG));
 
   static void moves(SwerveDrive drive) {
     DriveMove toTower = drive.goTo(Rebuilt.TOWER);

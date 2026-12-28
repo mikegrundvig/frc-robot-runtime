@@ -73,12 +73,11 @@ class WorldStartsTest {
     onAPage(SimulatedParts.NONE);
     String described = JSON.toJson(scenes.descriptions());
     double lineX = Rebuilt.STARTS.left().on(FIELD, Alliance.BLUE, ROBOT.body().bumpers()).getX();
-    double length = FIELD.length();
-    double width = FIELD.width();
 
     assertThat(described).contains("\"starts\":{\"title\":\"Starting positions\",\"shown\":true");
     // The front bumper is on the starting line, 4.022 m from blue's wall.
-    assertThat(lineX + ROBOT.body().bumperLength().in(Meters) / 2).isEqualTo(4.022, offset(1e-9));
+    assertThat(FIELD.length() / 2 - lineX + ROBOT.body().bumperLength().in(Meters) / 2)
+        .isEqualTo(4.022, offset(1e-9));
     for (int index = 0; index < NAMES.size(); index++) {
       String name = NAMES.get(index);
       double blueY =
@@ -95,7 +94,7 @@ class WorldStartsTest {
                     tuple("Name", name),
                     tuple("Alliance", "Blue"),
                     tuple("Where", where(lineX, blueY)),
-                    tuple("Heading", "0.0°"));
+                    tuple("Heading", "180.0°"));
           });
       assertThat(click("start.red." + index + ".outline"))
           .satisfies(start -> {
@@ -104,8 +103,8 @@ class WorldStartsTest {
                 .extracting(Inspection.Detail::label, Inspection.Detail::value)
                 .contains(
                     tuple("Alliance", "Red"),
-                    tuple("Where", where(length - lineX, width - blueY)),
-                    tuple("Heading", "180.0°"));
+                    tuple("Where", where(-lineX, -blueY)),
+                    tuple("Heading", "0.0°"));
           });
     }
   }
@@ -124,7 +123,7 @@ class WorldStartsTest {
     assertThat(red.offers().getFirst().component()).isEqualTo("Robot");
     assertThat(red.offers().getFirst().fault()).isEqualTo("Placed");
     assertThat(values).containsOnlyKeys("X", "Y", "Heading");
-    assertThat(values.get("Heading")).isEqualTo(180.0);
+    assertThat(values.get("Heading")).isEqualTo(0.0);
 
     Scenes onARobot = new Scenes(System::nanoTime, System.out::println);
     onARobot.add(

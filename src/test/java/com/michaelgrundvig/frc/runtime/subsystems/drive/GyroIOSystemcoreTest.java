@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.within;
 import com.michaelgrundvig.frc.runtime.RobotSim;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.wpilib.hardware.imu.OnboardIMU;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Translation3d;
@@ -35,21 +37,40 @@ class GyroIOSystemcoreTest {
   }
 
   /**
-   * The board reads along its own axes, which its orientation on the robot turns into the robot's.
-   * Turned a quarter turn left, flat, it reads the robot's forward on its -y axis; on its long
-   * edge, its x axis up and z axis backward, it reads the robot's forward on its -z axis and the
-   * floor holding it up on its x axis.
+   * Held still at a tilt, all the board feels is the table holding it up, so its accelerometer and
+   * its angles must agree on which way is up. The readings are a production unit's, each an average
+   * of half a second, tilted by hand about each axis in turn.
+   */
+  @ParameterizedTest(name = "roll {0}°, pitch {1}°")
+  @CsvSource({"21.6, -1.2, 3.64, -0.16, 9.12", "-1.0, 14.8, -0.18, 2.52, 9.57"})
+  void heldTiltedItsAccelerometerAgreesWithItsAngles(
+      double rollDegrees, double pitchDegrees, double accelX, double accelY, double accelZ) {
+    double roll = Math.toRadians(rollDegrees);
+    double pitch = Math.toRadians(pitchDegrees);
+
+    Translation3d felt = GyroIOSystemcore.alongTheBoard(accelX, accelY, accelZ);
+
+    Translation3d up =
+        new Translation3d(
+            -Math.sin(pitch), Math.sin(roll) * Math.cos(pitch), Math.cos(roll) * Math.cos(pitch));
+    assertThat(felt.getDistance(up.times(9.81))).isLessThan(0.15);
+  }
+
+  /**
+   * The robot speeds up forward at 1 m/s², the board turned a quarter turn left on it: the board is
+   * pushed toward its right, which its accelerometer reads on its -x axis.
    */
   @Test
-  void theBoardsAccelerationIsTurnedToTheRobotsAxesByItsOrientation() {
-    Rotation3d turnedLeft = new Rotation3d(0, 0, Math.PI / 2);
-    Rotation3d onEdge = new Rotation3d(0, -Math.PI / 2, 0);
+  void aTurnedBoardsAccelerationIsAlongTheRobotsAxes() {
+    OnboardIMUSim.setAccelX(-1);
+    GyroIOSystemcore turned = new GyroIOSystemcore(new Rotation3d(0, 0, Math.PI / 2));
+    GyroIOInputsAutoLogged inputs = new GyroIOInputsAutoLogged();
 
-    Translation3d forward = GyroIOSystemcore.robotAxes(turnedLeft, 0, -1, 0);
-    Translation3d upright = GyroIOSystemcore.robotAxes(onEdge, 9.81, 0, -1);
+    turned.updateInputs(inputs);
+    OnboardIMUSim.setAccelX(0);
 
-    assertThat(forward.getDistance(new Translation3d(1, 0, 0))).isLessThan(1e-12);
-    assertThat(upright.getDistance(new Translation3d(1, 0, 9.81))).isLessThan(1e-12);
+    assertThat(inputs.accelerationXMetersPerSecSq).as("forward").isCloseTo(1, within(1e-9));
+    assertThat(inputs.accelerationYMetersPerSecSq).as("left").isCloseTo(0, within(1e-9));
   }
 
   /**

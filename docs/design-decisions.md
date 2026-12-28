@@ -878,21 +878,21 @@ that is one more thing that can fail.
 **What would change our mind.** Paired commits that slow down fixes in a build season more than the
 crossed boundaries did.
 
-## 18. Java 25, WPILib 2027 alpha, Systemcore only
+## 18. Java 25, WPILib 2027 beta, Systemcore only
 
 **What most teams do.** The current season's WPILib release on a roboRIO, with Commands v2 and
 released vendor libraries.
 
-**What this does.** The target is WPILib 2027, currently 2027.0.0-alpha-7, on Systemcore, with a
-Java 25 toolchain that Gradle downloads. The vendor libraries are alphas tied to that WPILib alpha,
+**What this does.** The target is WPILib 2027, currently 2027.1-1.0-beta, on Systemcore, with a
+Java 25 toolchain that Gradle downloads. The vendor libraries are betas tied to that WPILib beta,
 and PhotonLib is pinned to a development build. It is Java and not Kotlin, because Java is what
 students arrive knowing and what nearly every FRC example is written in. What is supported today is
 a swerve drivetrain, PhotonVision or Visor cameras, and the motor controllers and sensors listed in [coming from
-WPILib](coming-from-wpilib.md#supported-today). The drivetrain stands in until AdvantageKit
-publishes its 2027 templates.
+WPILib](coming-from-wpilib.md#supported-today). The drivetrain is a [stand-in](stand-ins.md) for
+AdvantageKit's 2027 swerve templates.
 
 **Why.** The stack is meant for the 2027 season, and 2027 is Systemcore. Commands v3 exists only
-there. Code written for the roboRIO would be rewritten at once. Building on the alphas now means
+there. Code written for the roboRIO would be rewritten at once. Building on the prereleases now means
 the work is done before kickoff, when time is shortest.
 
 **Evidence, and how strong it is.** Argued. It is a bet on a schedule, not a finding.

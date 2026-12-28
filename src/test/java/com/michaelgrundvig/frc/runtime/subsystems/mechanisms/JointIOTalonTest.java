@@ -226,7 +226,7 @@ class JointIOTalonTest {
         pivot(50).absoluteEncoder(CANCODER.can(CANIVORE, 49).offset(Rotations.of(0)));
     CANcoder cancoder = new CANcoder(49, new CANBus(BUS));
     cancoder.getSimState().setRawPosition(60.0 / 360);
-    cancoder.getSimState().setMagnetHealth(MagnetHealthValue.Magnet_Invalid);
+    cancoder.getSimState().setMagnetHealth(MagnetHealthValue.Invalid);
 
     JointIOTalon io = io(pivot);
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
@@ -243,7 +243,7 @@ class JointIOTalonTest {
         () -> io.updateInputs(inputs),
         () -> Math.abs(inputs.position - Math.toRadians(60)) > 0.01);
     double unseeded = inputs.position;
-    cancoder.getSimState().setMagnetHealth(MagnetHealthValue.Magnet_Green);
+    cancoder.getSimState().setMagnetHealth(MagnetHealthValue.Green);
     Waits.until(
         "the pivot seeded from its CANcoder at 60°",
         () -> io.updateInputs(inputs),
@@ -477,7 +477,7 @@ class JointIOTalonTest {
         pivot(47).absoluteEncoder(CANCODER.can(CANIVORE, 48).offset(Rotations.of(0)));
     CANcoder cancoder = new CANcoder(48, new CANBus(BUS));
     cancoder.getSimState().setRawPosition(60.0 / 360);
-    cancoder.getSimState().setMagnetHealth(MagnetHealthValue.Magnet_Red);
+    cancoder.getSimState().setMagnetHealth(MagnetHealthValue.Red);
 
     JointIOTalon io = io(pivot);
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
@@ -486,7 +486,7 @@ class JointIOTalonTest {
         () -> io.updateInputs(inputs),
         () -> inputs.magnetBad);
     double unseeded = inputs.position;
-    cancoder.getSimState().setMagnetHealth(MagnetHealthValue.Magnet_Green);
+    cancoder.getSimState().setMagnetHealth(MagnetHealthValue.Green);
     Waits.until(
         "the pivot seeded from its CANcoder at 60°",
         () -> io.updateInputs(inputs),

@@ -13,7 +13,7 @@ A venue file is a small JSON document that embeds WPILib's layout unchanged (`Ve
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "name": "Practice field, October",
   "kind": "practice",
   "base": "2026 FRC Rebuilt Welded",
@@ -39,6 +39,11 @@ A venue file is a small JSON document that embeds WPILib's layout unchanged (`Ve
 
 A key the format doesn't have is an error, so a misspelling can't pass silently.
 
+Tags are in WPILib's field frame: meters from the field's center, x toward the blue alliance wall
+and y to the red drivers' left. Format 1 measured from a corner of the field, as WPILib did until
+2026, and the robot refuses it by that name. A bare layout doesn't say which it is. One measured
+from the corner puts every tag meters from its official place, which the upload lists.
+
 **A bare WPILib layout uploads too,** such as WPIcal's output. The robot wraps it as an event
 venue, with method "unknown", and says so.
 
@@ -55,12 +60,12 @@ the field attached.
    game's size, the black square's edge measured to the millimeter, flat on something rigid. The
    robot solves images at the size the season's field gives its tags (6.5 in for Rebuilt), whatever
    the venue says: a venue moves tags, never resizes them.
-2. **Lay the shop out in the field's coordinates.** Pick a corner of the shop's floor as the
-   origin, with x along one wall and y along the other, both pointing into the shop. The shop has to
-   fit inside the field's length and width, since the robot refuses an image that puts it off the
-   field. A shop bigger than the field uses the part that fits.
+2. **Lay the shop out in the field's coordinates.** Mark the middle of the shop's floor as
+   the origin, as the field's center is the field's, with x along one wall and y a quarter turn to
+   its left. The shop has to fit inside the field's length and width, since the robot refuses an
+   image that puts it off the field. A shop bigger than the field uses the part that fits.
 3. **Hang each tag** flat, level, and square to the wall it's on. Measure its center: x and y from
-   the origin's walls, and z, its height above the floor, each twice to 5 mm. Note which way its
+   the origin, negative on its far sides, and z, its height above the floor, each twice to 5 mm. Note which way its
    face points.
 4. **Write the venue.** Copy the game's layout, the file the base names. It's in WPILib's fields
    library, such as `org/wpilib/fields/frc/2026-rebuilt-welded.json`. Wrap it in a venue file with

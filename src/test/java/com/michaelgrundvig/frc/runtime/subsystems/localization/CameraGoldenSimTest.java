@@ -50,7 +50,7 @@ class CameraGoldenSimTest {
    * In front of the blue hub's near face (tags 25 and 26), turned so that the front-right camera,
    * at its corner and facing 45° out, has the face before it.
    */
-  private static final Pose2d START = new Pose2d(2.5, 4.1, Rotation2d.fromDegrees(35));
+  private static final Pose2d START = new Pose2d(5.7705, -0.0655, Rotation2d.fromDegrees(-145));
 
   private static final String HEADER =
       "L,loop,x,y,heading,mode,accepted,rejected / I,camera,taken,solved,outcome,x,y,heading,xx,yy,"
@@ -119,13 +119,13 @@ class CameraGoldenSimTest {
       });
 
       robot.idle(0.5); // standing: the hub's tags give the heading too
-      robot.drive(1.0, -0.3, 0.2, 0); // driving: a moving robot's images count for less
+      robot.drive(1.0, 0.3, -0.2, 0); // driving: a moving robot's images count for less
       robot.trustOnly(TagAllowlist.of("Hub", List.of(25, 26))); // a task's tags alone
-      robot.drive(0.8, 0.3, -0.2, 0);
+      robot.drive(0.8, -0.3, 0.2, 0);
       robot.trustOnly(null);
       robot.service.mountDoubt("front-left", 0.08, 3.0); // a knocked camera, widened
       robot.simulation.tilt(Math.toRadians(-8), Math.toRadians(3)); // solved as tilted
-      robot.drive(0.6, 0.2, 0, 0);
+      robot.drive(0.6, -0.2, 0, 0);
       robot.simulation.tilt(0, 0);
       robot.drive(0.6, 0, 0, 1.0); // spinning: images refused for turning
       robot.idle(0.5);

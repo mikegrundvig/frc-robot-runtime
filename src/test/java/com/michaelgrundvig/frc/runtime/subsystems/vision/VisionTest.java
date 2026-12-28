@@ -83,7 +83,7 @@ class VisionTest {
           List.of(),
           List.of(),
           List.of());
-  private static final Pose2d ROBOT = new Pose2d(2.5, 4.1, Rotation2d.fromDegrees(10));
+  private static final Pose2d ROBOT = new Pose2d(5.77, -0.07, Rotation2d.fromDegrees(-170));
   private static final long T0 = 1_000_000_000L;
 
   private final CameraConfig camera =
@@ -564,8 +564,8 @@ class VisionTest {
             List.of(
                 new Bump(
                     "Test bump",
-                    new Translation2d(ROBOT.getX(), 3.0),
-                    new Translation2d(ROBOT.getX(), 5.0),
+                    new Translation2d(ROBOT.getX(), -1.0),
+                    new Translation2d(ROBOT.getX(), 1.0),
                     crest,
                     1.0)));
     vision.close();

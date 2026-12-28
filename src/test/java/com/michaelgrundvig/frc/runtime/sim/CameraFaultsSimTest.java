@@ -35,7 +35,7 @@ import org.wpilib.system.RobotController;
 @SimulationTest
 @ExtendWith(RobotSim.class)
 class CameraFaultsSimTest {
-  private static final Pose2d STANDING = new Pose2d(2.0, 4.0, Rotation2d.ZERO);
+  private static final Pose2d STANDING = new Pose2d(6.27, 0.03, Rotation2d.PI);
 
   private @Nullable SimulatedWorld built;
 
@@ -101,7 +101,7 @@ class CameraFaultsSimTest {
   @Test
   void aFrozenCameraSendsTheSameTagsAsNewUntilUndone() {
     apply(FaultCatalog.FROZEN, Map.of());
-    world().place(new Pose2d(2.5, 3.6, Rotation2d.fromDegrees(10))); // where it sees otherwise
+    world().place(new Pose2d(5.77, 0.43, Rotation2d.fromDegrees(-170))); // where it sees otherwise
     List<CameraIO.CameraIOInputs> frozen = loops(10);
     undo(FaultCatalog.FROZEN);
     List<CameraIO.CameraIOInputs> unfrozen = loops(10);

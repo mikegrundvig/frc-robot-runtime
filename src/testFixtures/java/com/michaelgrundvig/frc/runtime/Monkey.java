@@ -535,8 +535,8 @@ public final class Monkey {
   private Pose2d onTheField() {
     FieldModel on = Objects.requireNonNull(field);
     return new Pose2d(
-        FIELD_MARGIN + random.nextDouble() * (on.length() - 2 * FIELD_MARGIN),
-        FIELD_MARGIN + random.nextDouble() * (on.width() - 2 * FIELD_MARGIN),
+        (random.nextDouble() - 0.5) * (on.length() - 2 * FIELD_MARGIN),
+        (random.nextDouble() - 0.5) * (on.width() - 2 * FIELD_MARGIN),
         Rotation2d.fromDegrees(random.nextDouble() * 360 - 180));
   }
 

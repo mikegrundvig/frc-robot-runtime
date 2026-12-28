@@ -45,9 +45,9 @@ class DetectorComparisonSimTest {
   private static final double LAP_SECONDS = 20;
 
   private static Pose2d onTheLap(double seconds) {
-    double angle = 2 * Math.PI * seconds / LAP_SECONDS;
-    double x = 8.27 + 5.5 * Math.cos(angle);
-    double y = 4.03 + 2.6 * Math.sin(angle);
+    double angle = Math.PI + 2 * Math.PI * seconds / LAP_SECONDS;
+    double x = 5.5 * Math.cos(angle);
+    double y = 2.6 * Math.sin(angle);
     double heading = Math.atan2(2.6 * Math.cos(angle), -5.5 * Math.sin(angle));
     return new Pose2d(x, y, new Rotation2d(heading));
   }

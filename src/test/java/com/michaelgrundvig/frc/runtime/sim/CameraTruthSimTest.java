@@ -65,13 +65,13 @@ class CameraTruthSimTest {
   /** Where the robot stands: level, turned, and tilted on a ramp. */
   private static final List<Pose3d> SURVEYED =
       List.of(
-          new Pose3d(2.0, 4.0, 0, Rotation3d.ZERO),
-          new Pose3d(3.0, 2.5, 0, new Rotation3d(0, 0, Math.toRadians(-30))),
+          new Pose3d(6.27, 0.03, 0, new Rotation3d(0, 0, Math.PI)),
+          new Pose3d(5.27, 1.53, 0, new Rotation3d(0, 0, Math.toRadians(150))),
           new Pose3d(
-              2.5,
-              5.5,
+              5.77,
+              -1.47,
               0.12,
-              new Rotation3d(Math.toRadians(4), Math.toRadians(-12), Math.toRadians(20))));
+              new Rotation3d(Math.toRadians(4), Math.toRadians(-12), Math.toRadians(-160))));
 
   private static final List<CameraConfig> CAMERAS = ExampleRobot.SIM.definition().cameras();
 

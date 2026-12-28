@@ -20,6 +20,6 @@ class DrivingSimTest {
 
     sim.run(1.5); // seconds of robot time, loop by loop
 
-    assertThat(sim.drive().getPose().getX()).isGreaterThan(5.0);
+    assertThat(sim.drive().getPose().getX()).as("toward red's wall").isLessThan(3.3);
   }
 }

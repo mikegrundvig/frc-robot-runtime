@@ -141,7 +141,7 @@ class WorldViewFromTheRecordEndToEndTest {
       // AdvantageKit hands a receiver a copy of the table each loop, as here.
       receiver.putTable(LogTable.clone(table));
       loop++;
-      clock.set(table.getTimestamp());
+      clock.set(table.getTimestampNanos());
       Map<String, ?> patch = live.patch();
       if (!patch.isEmpty()) {
         String sent = JSON.toJson(patch);

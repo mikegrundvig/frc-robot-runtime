@@ -293,19 +293,20 @@ class VisionSimTest {
    * calibration and counts for less, and it is doubted by 14 to 16 cm. None keeps the fourth now:
    * the estimator learns each camera's turn on its mount, so with the camera trusted as before the
    * last lap is already 0.3 to 0.4 cm off, and counting it for less brings it no fifth closer (0.3
-   * to 0.4 cm too). The mount check still says to recalibrate it. With every fix correcting the
-   * heading a back camera is doubted too, by 5 cm, where it was never before; that was measured,
-   * not traced to its cause. This test shows which; it changes when one does, either way.
+   * to 0.4 cm too). The mount check still says to recalibrate it. A back camera is doubted too, by
+   * 5 cm with every fix correcting the heading, and by 2 cm with heading measurements alone, that
+   * one only since the simulator's modules turn their wheels as they steer. Both were measured, not
+   * traced to their cause. This test shows which; it changes when one does, either way.
    */
   @ParameterizedTest
   @EnumSource(HeadingCorrection.class)
   void aCameraTurnedOnItsMountCountsForLess(HeadingCorrection heading) {
     List<String> broken = turnedFourDegrees(heading).stream().map(VisionSimTest::promise).toList();
 
-    if (heading == HeadingCorrection.EVERY_FIX) {
-      assertThat(broken).as("the promises broken").containsExactly("a back camera", "last lap");
-    } else {
+    if (heading == HeadingCorrection.HEADING_MEASUREMENTS_AND_MOUNT_DOUBT) {
       assertThat(broken).as("the promises broken").containsExactly("last lap");
+    } else {
+      assertThat(broken).as("the promises broken").containsExactly("a back camera", "last lap");
     }
   }
 

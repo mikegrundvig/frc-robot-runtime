@@ -14,12 +14,15 @@ import org.wpilib.system.RobotController;
  * readings when it has to turn odometry with it.
  *
  * <p>WPILib reports no connection status for it, so it counts as connected; a failure shows as the
- * drivetrain's cross-check disagreeing with the gyro. Its accelerometer reads the board's axes, and
- * mounted flat, its pitch and roll are about them too; the board's orientation on the robot, from
- * the robot's definition ({@code ImuMount.orientation}), turns both into the robot's: a board
- * turned a quarter turn reads the robot's pitch as its roll. On an edge, WPILib gives the angles
- * for that mount, which are taken as the robot's. Unconfirmed on a real unit until checked against
- * another IMU: its axes, signs, scale, and drift.
+ * drivetrain's cross-check disagreeing with the gyro. The board's axes are the ones its angles are
+ * about, mounted flat: x toward the edge with the RSL connector, z out of its face. Its
+ * accelerometer reads on axes a quarter turn from them, which {@link #alongTheBoard} puts right.
+ * The board's orientation on the robot, from the robot's definition ({@code ImuMount.orientation}),
+ * turns both into the robot's: a board turned a quarter turn reads the robot's pitch as its roll.
+ * On an edge, WPILib gives the angles for that mount, which are taken as the robot's. Seen on a
+ * real unit lying flat: its yaw grows turning left, and its angles' and accelerometer's axes and
+ * signs. Unconfirmed until checked against another IMU: its scale and drift, and all of it on an
+ * edge.
  */
 public final class GyroIOSystemcore implements GyroIO {
   /**
@@ -101,7 +104,7 @@ public final class GyroIOSystemcore implements GyroIO {
       inputs.pitchRad = boardPitch;
     }
     Translation3d acceleration =
-        robotAxes(orientation, imu.getAccelX(), imu.getAccelY(), imu.getAccelZ());
+        alongTheBoard(imu.getAccelX(), imu.getAccelY(), imu.getAccelZ()).rotateBy(orientation);
     inputs.accelerationXMetersPerSecSq = acceleration.getX();
     inputs.accelerationYMetersPerSecSq = acceleration.getY();
     inputs.odometryTimestampsNanos = new long[] {now};
@@ -139,8 +142,12 @@ public final class GyroIOSystemcore implements GyroIO {
     return new Attitude(rollRadians, pitchRadians);
   }
 
-  /** What the board's accelerometer reads, along the robot's axes. */
-  static Translation3d robotAxes(Rotation3d orientation, double x, double y, double z) {
-    return new Translation3d(x, y, z).rotateBy(orientation);
+  /**
+   * What the accelerometer reads, along the axes the board's angles are about. Its x axis is their
+   * left, and its y axis their back: held tilted, a production unit (image 2027.1.0) felt gravity a
+   * quarter turn from where its own angles put it. If a later image lines them up, this goes.
+   */
+  static Translation3d alongTheBoard(double accelX, double accelY, double accelZ) {
+    return new Translation3d(-accelY, accelX, accelZ);
   }
 }

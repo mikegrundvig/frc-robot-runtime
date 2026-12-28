@@ -33,7 +33,7 @@ class DashboardStreamTest {
 
     @Override
     public void putTable(LogTable table) {
-      received.add(table.getTimestamp());
+      received.add(table.getTimestampNanos());
     }
   }
 
@@ -58,7 +58,7 @@ class DashboardStreamTest {
 
     @Override
     public void putTable(LogTable table) {
-      received.add(table.getTimestamp());
+      received.add(table.getTimestampNanos());
       if (received.size() > failure.failsAt()) {
         throw failure.thrown();
       }

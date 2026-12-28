@@ -66,6 +66,8 @@ class RobotStartsAsOnARobotTest {
             RunMode.REAL,
             runsOn,
             logs);
+    // The status is read only for a page, and no loop has run: starting got the page ready.
+    assertThat(robot.pitwall().status().view()).as("the page, before the first loop").isNotEmpty();
     for (int i = 0; i < LOOPS; i++) {
       robot.robotPeriodic();
     }

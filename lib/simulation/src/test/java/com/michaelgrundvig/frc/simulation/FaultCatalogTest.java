@@ -76,8 +76,9 @@ class FaultCatalogTest {
   @Test
   void theWorldsOwnNumbersComeFromIt() {
     FaultCatalog.Fault placed = FaultCatalog.Robot.placed(16.5, 8.1);
-    assertThat(placed.parameter(FaultCatalog.X).max()).isEqualTo(16.5);
-    assertThat(placed.parameter(FaultCatalog.Y).initial()).isEqualTo(4.05);
+    assertThat(placed.parameter(FaultCatalog.X).min()).isEqualTo(-8.25);
+    assertThat(placed.parameter(FaultCatalog.X).max()).isEqualTo(8.25);
+    assertThat(placed.parameter(FaultCatalog.Y).initial()).isEqualTo(0);
     assertThat(FaultCatalog.Field.tagMoved(1, 32, 26).parameter(FaultCatalog.TAG).initial())
         .isEqualTo(26);
   }

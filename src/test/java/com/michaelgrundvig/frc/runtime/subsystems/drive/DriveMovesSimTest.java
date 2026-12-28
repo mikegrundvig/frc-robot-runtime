@@ -23,6 +23,8 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -92,6 +94,62 @@ class DriveMovesSimTest {
 
     assertThat(around.arrived()).isTrue();
     assertThat(highest).as("never turned left").isLessThan(1);
+  }
+
+  /**
+   * Each kind of move comes to rest on its target and says so soon after its path ends, long before
+   * its deadline. A module's turning also turns its wheel a little, through the coupling, so a
+   * robot at its target reads as moving while its modules turn. Until 2026-12-27 a move answered
+   * that speed, which turned the modules again, and some moves wobbled on their target until their
+   * time ran out.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "TURN, 1.2",
+    "STRAIGHT, 2.6",
+    "TURNING_ON_THE_WAY, 2.7",
+    "THROUGH_KEYFRAMES, 3.6",
+  })
+  void aMoveComesToRestOnItsTarget(MoveKind kind, double seconds) {
+    DriveMove move = kind.on(drive);
+
+    double took = runToEnd(move, 10);
+
+    assertThat(move.arrived()).isTrue();
+    assertThat(took).as("how long it took, in seconds").isLessThan(seconds);
+  }
+
+  /** The kinds of move that end at a place or a heading. */
+  private enum MoveKind {
+    TURN {
+      @Override
+      DriveMove on(SwerveDrive drive) {
+        return drive.turnTo(Rotation2d.fromDegrees(120));
+      }
+    },
+    STRAIGHT {
+      @Override
+      DriveMove on(SwerveDrive drive) {
+        return drive.goTo(new Pose2d(3, 0, Rotation2d.ZERO));
+      }
+    },
+    TURNING_ON_THE_WAY {
+      @Override
+      DriveMove on(SwerveDrive drive) {
+        return drive.goTo(new Pose2d(3, 1, Rotation2d.fromDegrees(90)));
+      }
+    },
+    THROUGH_KEYFRAMES {
+      @Override
+      DriveMove on(SwerveDrive drive) {
+        return drive.follow(
+            Keyframe.at(new Pose2d(1.5, 0, Rotation2d.ZERO)),
+            Keyframe.at(new Pose2d(3, 0.5, Rotation2d.fromDegrees(90))),
+            Keyframe.at(new Pose2d(3.5, 1.5, Rotation2d.fromDegrees(180))));
+      }
+    };
+
+    abstract DriveMove on(SwerveDrive drive);
   }
 
   /**

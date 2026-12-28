@@ -54,7 +54,7 @@ import org.wpilib.system.RobotController;
 @ExtendWith(RobotSim.class)
 class FaultsTest {
   /** Where the robot stands: on blue's side, clear of everything. */
-  private static final Pose2d STANDING = new Pose2d(2.0, 4.0, Rotation2d.ZERO);
+  private static final Pose2d STANDING = new Pose2d(6.27, 0.03, Rotation2d.ZERO);
 
   /** The simulator's robot without its cameras. */
   private static final RobotDefinition WITHOUT_CAMERAS = RobotSim.WITHOUT_CAMERAS.definition();
@@ -616,7 +616,7 @@ class FaultsTest {
         Map.of(FaultCatalog.FORWARD, 1.0, FaultCatalog.LEFT, 0.0, "Turn", 90.0));
     step(world);
 
-    assertThat(world.truePose().getX()).isCloseTo(3.0, within(1e-9));
+    assertThat(world.truePose().getX()).isCloseTo(7.27, within(1e-9));
     assertThat(read(world.drivetrain().gyro()).yaw.getDegrees()).isCloseTo(90, within(1e-9));
   }
 
@@ -687,14 +687,14 @@ class FaultsTest {
     worlds.add(world);
     Polygon2d hub = season.elements().get(0).footprint();
     double hubsNearFace =
-        hub.corners().stream().mapToDouble(Translation2d::getX).min().orElseThrow();
-    double y = season.width() / 2;
+        hub.corners().stream().mapToDouble(Translation2d::getX).max().orElseThrow();
+    double y = 0;
 
-    world.place(new Pose2d(hubsNearFace + 0.2, y, Rotation2d.fromDegrees(-90)));
+    world.place(new Pose2d(hubsNearFace - 0.2, y, Rotation2d.fromDegrees(-90)));
     step(world);
 
     // Turned a quarter turn, its side is toward the hub: half its bumpers' width clear of the face.
-    double besideIt = hubsNearFace - body.bumperWidth().in(Meters) / 2;
+    double besideIt = hubsNearFace + body.bumperWidth().in(Meters) / 2;
     assertThat(world.truePose().getX()).isCloseTo(besideIt, within(1e-9));
     assertThat(world.truePose().getY()).isCloseTo(y, within(1e-9));
     assertThat(world.truePose().getRotation().getDegrees()).isCloseTo(-90, within(1e-9));

@@ -428,11 +428,11 @@ public final class FaultCatalog {
     public static Fault placed(double fieldLength, double fieldWidth) {
       return event(
           PLACED,
-          "Carried here by the drive team, facing this way (from the blue end): its wheels don't"
+          "Carried here by the drive team, facing this way (from the red end): its wheels don't"
               + " turn, and its gyro feels any turn.",
           "Place it again.",
-          parameter(X, "m", 0, fieldLength, fieldLength / 2),
-          parameter(Y, "m", 0, fieldWidth, fieldWidth / 2),
+          parameter(X, "m", -fieldLength / 2, fieldLength / 2, 0),
+          parameter(Y, "m", -fieldWidth / 2, fieldWidth / 2, 0),
           parameter(HEADING, "°", -180, 180, 0));
     }
   }
@@ -448,8 +448,8 @@ public final class FaultCatalog {
     public static Fault tagMoved(int lowest, int highest, int first) {
       return lasting(
           TAG_MOVED,
-          "One tag moved this far from where the field was built, in the field's frame (x away"
-              + " from the blue wall, y to its left, up), as a tag knocked at an event is; moving"
+          "One tag moved this far from where the field was built, in the field's frame (x toward"
+              + " the blue wall, y to the red drivers' left, up), as a tag knocked at an event is; moving"
               + " another puts this one back. The robot's code, and the cameras' multi-tag solves,"
               + " still believe the field's layout.",
           "Puts it back where the field was built.",

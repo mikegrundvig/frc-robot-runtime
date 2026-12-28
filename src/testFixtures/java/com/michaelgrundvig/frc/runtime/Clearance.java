@@ -58,8 +58,8 @@ public final class Clearance {
 
   /** How far inside the field's walls a point is: negative outside them. */
   private double fromTheNearestWall(Translation2d point) {
-    double alongTheField = Math.min(point.getX(), field.length() - point.getX());
-    double acrossTheField = Math.min(point.getY(), field.width() - point.getY());
+    double alongTheField = field.length() / 2 - Math.abs(point.getX());
+    double acrossTheField = field.width() / 2 - Math.abs(point.getY());
     return Math.min(alongTheField, acrossTheField);
   }
 

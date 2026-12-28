@@ -14,7 +14,6 @@ import com.michaelgrundvig.frc.world.robot.Motor;
 import com.michaelgrundvig.frc.world.robot.RobotDefinition;
 import com.michaelgrundvig.frc.world.robot.RobotMath;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import org.jspecify.annotations.Nullable;
@@ -36,8 +35,7 @@ public final class JointRecordings {
    * Every driven joint's findings, in the robot's words, then, unless one is refused, its motor
    * controllers' settings: for a TalonFX (or a joint wired to nothing, which the simulator runs as
    * one), each setting Phoenix is told that isn't its default, the leader's, each follower's and
-   * its CANcoder's; for a SPARK, every parameter it's told, by REV's number, and what the robot
-   * works out beside them.
+   * its CANcoder's; for a SPARK, what {@link SparkRecordings} gives.
    */
   public static List<String> settings(RobotDefinition definition) {
     RobotMath math = definition.math();
@@ -68,7 +66,7 @@ public final class JointRecordings {
                 math,
                 joint,
                 ((Actuator.MotorGroup) math.drivesOf(joint).get(0).actuator()).motor());
-        case SPARK_MAX, SPARK_FLEX -> spark(rows, math, joint);
+        case SPARK_MAX, SPARK_FLEX -> SparkRecordings.settings(rows, math, joint);
       }
     }
     return rows;
@@ -125,42 +123,6 @@ public final class JointRecordings {
     }
   }
 
-  private static void spark(List<String> rows, RobotMath math, Joint joint) {
-    String label = joint.label();
-    var settings = ControllerSettings.spark(math, joint, ControllerSettings.control(joint));
-    parameters(rows, label, "leader", settings.leader().flatten());
-    for (var follower : settings.followers()) {
-      parameters(rows, label, "follower " + follower.id(), follower.config().flatten());
-    }
-    rows.add(robots(label, "rotorRatio", settings.rotorRatio()));
-    rows.add(robots(label, "loopRatio", settings.loopRatio()));
-    rows.add(robots(label, "loopZero", settings.loopZero()));
-    rows.add(robots(label, "positionKp", settings.positionKp()));
-    rows.add(robots(label, "velocityKp", settings.velocityKp()));
-    rows.add(robots(label, "windowEdge", settings.windowEdge()));
-    rows.add(String.join(",", label, "robot", "", "closedLoop", "" + settings.closedLoop()));
-    rows.add(
-        String.join(
-            ",",
-            label,
-            "robot",
-            "",
-            "absolute",
-            settings.absolute().map(encoder -> encoder.label()).orElse("none")));
-    settings
-        .softLimits()
-        .ifPresentOrElse(
-            limits -> {
-              rows.add(robots(label, "softLimits.lower", limits[0]));
-              rows.add(robots(label, "softLimits.upper", limits[1]));
-            },
-            () -> rows.add(String.join(",", label, "robot", "", "softLimits", "none")));
-  }
-
-  private static String robots(String label, String setting, double value) {
-    return String.join(",", label, "robot", "", setting, number(value));
-  }
-
   /**
    * Each line of a Phoenix configuration's own listing that differs from its default's, as a row:
    * the two list the same settings in the same order, so the defaults are left out and the rest is
@@ -190,18 +152,6 @@ public final class JointRecordings {
           String.join(",", label, device, group, setting, value[0])
               + (value.length > 1 ? "," + value[1] : ""));
     }
-  }
-
-  /**
-   * A SPARK's parameters, as REV flattens them (a parameter's number and its value's bits, in hex),
-   * in the order of their numbers: what the SPARK is told, exactly.
-   */
-  private static void parameters(List<String> rows, String label, String device, String flat) {
-    flat.lines()
-        .filter(line -> !line.isBlank())
-        .map(line -> line.split(",", 2))
-        .sorted(Comparator.comparingInt(pair -> Integer.parseInt(pair[0])))
-        .forEach(pair -> rows.add(String.join(",", label, device, "parameter", pair[0], pair[1])));
   }
 
   /**
@@ -267,7 +217,7 @@ public final class JointRecordings {
   }
 
   /** A number to a ten-millionth: finer than a recording's tolerance, a millionth. */
-  private static String number(double value) {
+  static String number(double value) {
     return String.format(Locale.ROOT, "%.7f", value);
   }
 }

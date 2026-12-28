@@ -34,6 +34,7 @@ import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.internal.DriverStationBackend;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.HAL;
@@ -115,7 +116,7 @@ public final class RobotSim implements BeforeEachCallback, AfterEachCallback {
   public void beforeEach(ExtensionContext context) {
     assertTrue(HAL.initialize(), "simulated HAL failed to initialize");
     // A robot program starts afresh in each test: it says it has started at its first loop.
-    DriverStationBackend.clearUserProgramStarted();
+    RobotState.clearUserProgramStarted();
     SimHooks.pauseTiming();
     DriverStationSim.resetData();
     DriverStationSim.setAllianceStationId(AllianceStationID.BLUE_2);
@@ -138,7 +139,7 @@ public final class RobotSim implements BeforeEachCallback, AfterEachCallback {
    * The robot's first loop says it; a test with no robot loop says it itself.
    */
   public static void programStarted() {
-    DriverStationBackend.observeUserProgramStarting();
+    RobotState.observeUserProgramStarting();
   }
 
   /** Whether a test is running, between this extension's start of it and its end. */
@@ -243,7 +244,7 @@ public final class RobotSim implements BeforeEachCallback, AfterEachCallback {
       UnaryOperator<Hardware> watched) {
     closeRobot();
     // A new robot program, which says it has started at its first loop (programStarted).
-    DriverStationBackend.clearUserProgramStarted();
+    RobotState.clearUserProgramStarted();
     LoopHealth health = new LoopHealth();
     Pitwall page = Pitwall.start(robot.name(), 0);
     pitwall = page;

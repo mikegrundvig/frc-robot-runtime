@@ -6,15 +6,16 @@ installs it and says how the robot tells you it's working. It's for a robot whos
 devices on a CANivore (`CanBus.canivore(...)`), with the CANivore's USB cable in Systemcore.
 
 Facts here are from WPILib's [SystemcoreTesting](https://github.com/wpilibsuite/SystemcoreTesting)
-pages for the alpha software the template is on, and are unconfirmed on a production Systemcore.
+pages for the beta the template is on, and are unconfirmed on a production Systemcore.
 
 ## Install the package, once per Systemcore
 
 1. **Download the package for your Systemcore's image.** WPILib's
    [CTR-Phoenix page](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md)
    lists the `canivore-usb` `.ipk` files for each WPILib release, one per Systemcore image. For
-   WPILib alpha 7 (Phoenix 6 26.70.0-alpha-2, the template's) it's version 1.18, one file: pick the
-   one the page names for your image. Each WPILib release that moves Phoenix may bring its own.
+   Systemcore image `2027.1` (Phoenix 6 27.0.0-beta-1, the template's) it's version 1.18,
+   `canivore-usb_1.18_systemcoreos_27.1.ipk`. Each WPILib release that moves Phoenix may bring its
+   own.
 2. **Open Systemcore's web page:** `http://robot.local`, over USB-C, Ethernet or Wi-Fi.
 3. **Add Package:** choose the `.ipk`, and install it.
 4. **Deploy the robot program and look at its alerts.** No `CAN/canivore/<name>` alert means

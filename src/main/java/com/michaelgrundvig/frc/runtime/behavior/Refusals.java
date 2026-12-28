@@ -24,7 +24,7 @@ public final class Refusals {
    * running.
    *
    * <p>Commands v3 can say whether a command's body is running ({@code Scheduler.currentCommand}),
-   * but being outside one does not mean the robot is starting. A team's {@code autonomousInit}, a
+   * but being outside one does not mean the robot is starting. A team's {@code autonomousStart}, a
    * periodic method, or an auto rebuilt as its chooser changes all run on the field outside any
    * command, where a throw would stop the robot. So the test for starting is that the scheduler has
    * never run, which it reports ({@code Scheduler.lastRuntimeMs} is -1 until its first run).

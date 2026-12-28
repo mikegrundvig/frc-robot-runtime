@@ -734,8 +734,8 @@ The drivetrain can also drive itself. `drive.goTo(place)` drives to a spot and s
 the two spots the guide's controls use:
 
 ```java
-private static final Place PICKUP = Place.at("Pickup", new Pose2d(2, 6, Rotation2d.ZERO));
-private static final Place SHOT = Place.at("Shot", new Pose2d(3, 3, Rotation2d.ZERO));
+private static final Place PICKUP = Place.at("Pickup", new Pose2d(6.25, -2, Rotation2d.PI));
+private static final Place SHOT = Place.at("Shot", new Pose2d(5.25, 1, Rotation2d.PI));
 ```
 
 A `Place` is written once, for the blue alliance, in meters from the field's corner. When a move
@@ -829,7 +829,7 @@ and spin instead. Then the encoders count travel that never happened, and the ro
 where it is drives on without it. The World view shows both. The solid shape is where the code
 thinks the robot is. The dashed one is where it really is.
 
-Then open http://localhost:5820 in a browser. That is Pitwall. Its Pit view has the robot's
+Then open http://localhost:5840 in a browser. That is Pitwall. Its Pit view has the robot's
 status, which includes whether it stands on its start and whether it knows where it is well
 enough to score. The Tune view changes gains while the robot runs. The World view draws the field
 in 3D with the robot where the code believes it is, and where it really is beside that. The Robot

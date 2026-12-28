@@ -25,18 +25,26 @@ import org.wpilib.math.trajectory.HolonomicTrajectory;
  *       answered;
  *   <li>plus a push back toward the path's place and heading, for however far the robot has strayed
  *       from them ({@code translationKp}, {@code headingKp});
- *   <li>plus a push toward the path's speed, for however much slower the robot is measured to move
- *       ({@link #RATE_DAMPING}).
+ *   <li>plus, until the path's time is up, a push toward the path's speed, for however much slower
+ *       the robot is measured to move ({@link #RATE_DAMPING}).
  * </ul>
  *
  * <p>The wheels are also given the volts that the path's acceleration takes, so that the robot
  * keeps up with the path instead of trailing it until the pushes build up.
+ *
+ * <p>Once the path's time is up and the robot is where it should end, it is asked to hold still.
+ * Pushed on toward the exact spot, it might never stop: each small push swings the modules, a
+ * module turning also turns its wheel a little through the coupling ({@code
+ * Drivetrain.Module.couplingRatio}), and that moves the robot and calls for the next push.
  */
 final class PathFollower {
   /**
    * How much of the gap between the path's speed and turning rate and the robot's measured ones a
    * move adds to what it asks. Even given the volts each acceleration takes, the drivetrain's speed
    * loop trails a little. Damping it takes a quarter turn from 49 loops to 42 in the simulator.
+   *
+   * <p>Only while the path runs. After it the robot is nearly still, and what little speed it is
+   * measured to have comes mostly from its modules turning. Answering that turns them again.
    */
   static final double RATE_DAMPING = 0.5;
 
@@ -95,16 +103,7 @@ final class PathFollower {
     if (!pathIsOver) {
       return false;
     }
-    if (arrival == DriveTask.Arrival.AT_ITS_POSE) {
-      double metersFromEnd = pose.getTranslation().getDistance(end.getTranslation());
-      boolean atItsPlace = metersFromEnd <= DriveMove.PLACED_METERS;
-      if (!atItsPlace) {
-        return false;
-      }
-    }
-    double radiansFromEnd = Math.abs(end.getRotation().minus(pose.getRotation()).getRadians());
-    boolean facingItsHeading = radiansFromEnd <= DriveMove.TURNED_RADIANS;
-    if (!facingItsHeading) {
+    if (!isWhereItEnds(pose)) {
       return false;
     }
     double speedMetersPerSecond = Math.hypot(measuredOnField.vx, measuredOnField.vy);
@@ -115,20 +114,43 @@ final class PathFollower {
   }
 
   /**
-   * Drives the robot along the path for one loop.
+   * Whether the robot is within {@link DriveMove#PLACED_METERS} and {@link
+   * DriveMove#TURNED_RADIANS} of the path's last pose, or for a turn, of its heading alone.
+   */
+  private boolean isWhereItEnds(Pose2d pose) {
+    if (arrival == DriveTask.Arrival.AT_ITS_POSE) {
+      double metersFromEnd = pose.getTranslation().getDistance(end.getTranslation());
+      boolean atItsPlace = metersFromEnd <= DriveMove.PLACED_METERS;
+      if (!atItsPlace) {
+        return false;
+      }
+    }
+    double radiansFromEnd = Math.abs(end.getRotation().minus(pose.getRotation()).getRadians());
+    return radiansFromEnd <= DriveMove.TURNED_RADIANS;
+  }
+
+  /**
+   * Drives the robot along the path for one loop, or holds it still once it is where the path ends.
    *
    * @param elapsedSeconds how long the move has run
    * @param pose where the robot is
    * @param measuredOnField how fast the robot is measured to move, on the field's axes
    */
   void drive(double elapsedSeconds, Pose2d pose, ChassisVelocities measuredOnField) {
+    boolean pathIsOver = elapsedSeconds >= path.duration();
+    if (pathIsOver && isWhereItEnds(pose)) {
+      drive.runVelocity(new ChassisVelocities());
+      return;
+    }
+
     // What the wheels are told now takes effect over the loop, so the robot is steered at where
     // the path will be when the loop ends.
     HolonomicSample dueNextLoop = path.sampleAt(elapsedSeconds + RobotLoop.PERIOD_SECONDS);
     ChassisVelocities pathVelocityNow = path.sampleAt(elapsedSeconds).velocity;
 
-    Translation2d velocity = velocityAsked(dueNextLoop, pose, measuredOnField);
-    double turnRate = turnRateAsked(dueNextLoop, pose, measuredOnField);
+    double rateDamping = pathIsOver ? 0 : RATE_DAMPING;
+    Translation2d velocity = velocityAsked(dueNextLoop, pose, measuredOnField, rateDamping);
+    double turnRate = turnRateAsked(dueNextLoop, pose, measuredOnField, rateDamping);
     ChassisVelocities asked = new ChassisVelocities(velocity.getX(), velocity.getY(), turnRate);
     ChassisAccelerations pathAcceleration =
         accelerationOverTheLoop(pathVelocityNow, dueNextLoop.velocity);
@@ -143,7 +165,7 @@ final class PathFollower {
    * pushes back toward the path's place and toward its speed, and no faster than the top speed.
    */
   private Translation2d velocityAsked(
-      HolonomicSample due, Pose2d pose, ChassisVelocities measuredOnField) {
+      HolonomicSample due, Pose2d pose, ChassisVelocities measuredOnField, double rateDamping) {
     Translation2d pathVelocity = new Translation2d(due.velocity.vx, due.velocity.vy);
     Translation2d measuredVelocity = new Translation2d(measuredOnField.vx, measuredOnField.vy);
     Translation2d metersOffThePath = due.pose.getTranslation().minus(pose.getTranslation());
@@ -152,7 +174,7 @@ final class PathFollower {
     Translation2d asked =
         pathVelocity
             .plus(metersOffThePath.times(translationKp))
-            .plus(slowerThanThePath.times(RATE_DAMPING));
+            .plus(slowerThanThePath.times(rateDamping));
 
     // Too fast, it keeps its direction and is scaled back to the top speed.
     double speedAsked = asked.getNorm();
@@ -167,11 +189,11 @@ final class PathFollower {
    * toward the path's heading and toward its turning rate, and no faster than the top turning rate.
    */
   private double turnRateAsked(
-      HolonomicSample due, Pose2d pose, ChassisVelocities measuredOnField) {
+      HolonomicSample due, Pose2d pose, ChassisVelocities measuredOnField, double rateDamping) {
     double radiansOffThePath = due.pose.getRotation().minus(pose.getRotation()).getRadians();
     double slowerThanThePath = due.velocity.omega - measuredOnField.omega;
     double asked =
-        due.velocity.omega + headingKp * radiansOffThePath + RATE_DAMPING * slowerThanThePath;
+        due.velocity.omega + headingKp * radiansOffThePath + rateDamping * slowerThanThePath;
     return Math.clamp(asked, -topTurnRateRadiansPerSecond, topTurnRateRadiansPerSecond);
   }
 

@@ -9,7 +9,6 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.revrobotics.spark.SparkLowLevel;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaAccess;
@@ -353,7 +352,7 @@ class ArchitectureTest {
   /**
    * A SPARK itself, a device: a {@code SparkMax} or {@code SparkFlex}, not REV's settings or
    * values. Asked of the class itself, since the architecture tests don't import REVLib's
-   * (archunit.properties).
+   * (archunit.properties), and by name, since a build may be without REVLib.
    */
   private static DescribedPredicate<JavaClass> aSpark() {
     return DescribedPredicate.describe(
@@ -361,7 +360,16 @@ class ArchitectureTest {
         type ->
             !type.isArray()
                 && type.getPackageName().startsWith("com.revrobotics.")
-                && SparkLowLevel.class.isAssignableFrom(type.reflect()));
+                && extendsSparkLowLevel(type.reflect()));
+  }
+
+  private static boolean extendsSparkLowLevel(Class<?> type) {
+    for (Class<?> up = type; up != null; up = up.getSuperclass()) {
+      if (up.getName().equals("com.revrobotics.spark.SparkLowLevel")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

@@ -5,7 +5,7 @@ import org.littletonrobotics.junction.AutoLog;
 
 /**
  * One driven joint's door to hardware: its motor controllers on a robot ({@link JointIOTalon},
- * {@link JointIOSpark}), the simulator's model of it ({@code
+ * {@code JointIOSpark}), the simulator's model of it ({@code
  * com.michaelgrundvig.frc.runtime.sim.JointIOSim}), or nothing, in replay, where its inputs come
  * from the log. Everything is in the joint's own units, radians or meters, as the robot's
  * definition has them; the hardware's units stay behind the door.

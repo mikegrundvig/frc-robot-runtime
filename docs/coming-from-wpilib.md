@@ -285,7 +285,7 @@ There is no path file. A path is written in Java as keyframes, and the drivetrai
 through them when the move starts.
 
 ```java
-static final Place PICKUP = Place.at("Pickup", new Pose2d(5, 2, Rotation2d.CCW_90DEG));
+static final Place PICKUP = Place.at("Pickup", new Pose2d(3.27, 2.03, Rotation2d.CW_90DEG));
 
 static void moves(SwerveDrive drive) {
   DriveMove toTower = drive.goTo(Rebuilt.TOWER);
@@ -319,7 +319,7 @@ Choreo files. [stand-ins.md](stand-ins.md) lists file reading as waited on.
 
 ### Tuning
 
-Live tuning goes through Pitwall, the web page the robot serves on port 5820. Its Tune view edits
+Live tuning goes through Pitwall, the web page the robot serves on port 5840. Its Tune view edits
 a joint's kP, kD, kS and current limits, and the drivetrain's gains, while the robot runs. Each
 value has limits, and a change is checked against them and against the description's own checks
 before it applies.
@@ -516,7 +516,8 @@ interface is in the runtime, beside the drivers that exist.
 
 ### Supported today
 
-- Motor controllers for joints: TalonFX, TalonFXS, SPARK MAX, SPARK Flex.
+- Motor controllers for joints: TalonFX, TalonFXS, SPARK MAX, SPARK Flex. The SPARKs wait for REV's
+  build for WPILib 2027.1 ([stand-ins](stand-ins.md#waiting-on)).
 - Motors with presets: Kraken X60 and X44, Falcon 500, Minion, NEO, NEO Vortex, NEO 550.
 - Absolute encoders: a CANcoder, an encoder on a SPARK's data port, or a duty-cycle or analog
   encoder on a Systemcore port. A SPARK does not read a CANcoder.

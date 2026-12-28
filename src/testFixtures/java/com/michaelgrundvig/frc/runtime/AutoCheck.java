@@ -85,7 +85,7 @@ public final class AutoCheck {
                       "ended at (%.2f, %.2f) %.1f°",
                       pose.getX(),
                       pose.getY(),
-                      pose.getRotation().getDegrees()))
+                      Math.round(pose.getRotation().getDegrees() * 10) / 10.0 + 0.0))
               .orElse("did not start"));
       run.ifPresent(each -> text.append(", ").append(each.describe()));
       for (Ended move : moves) {

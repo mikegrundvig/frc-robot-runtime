@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.CleanupMode;
 import org.junit.jupiter.api.io.TempDir;
+import org.littletonrobotics.junction.LogMetadataUtil;
 import org.wpilib.datalog.DataLogReader;
 import org.wpilib.datalog.DataLogRecord;
 
@@ -49,15 +50,15 @@ class SessionRepeatsEndToEndTest {
    * <ul>
    *   <li>{@code Loop/}: how long each loop took on the computer's own clock, section by section,
    *       and the alert raised from that.
-   *   <li>{@code AlertGroups/Loop}: AdvantageKit's own warning when a loop overran (alpha 7 raises
-   *       it), which says how long the loop took on the computer's clock.
+   *   <li>{@code AlertGroups/Loop}: AdvantageKit's own warning when a loop overran, which says how
+   *       long the loop took on the computer's clock.
    *   <li>{@code SystemStats/EpochTime}: the computer's date and time.
    *   <li>{@code LoggedRobot/GC}: how long, and how often, Java collected garbage in a loop.
-   *   <li>{@code Logger/QueuedCycles}: how many loops' records waited for the log's own thread to
-   *       write them.
-   *   <li>{@code Logger/DataReceivers}: how long each of the log's writers took (AdvantageKit 27
-   *       alpha 7 records it), under a key named for the writer's class, which for the session's
-   *       clock is a lambda whose name holds a memory address, different in every run.
+   *   <li>{@code Logger/DataReceivers/QueuedCycles}: how many loops' records waited for the log's
+   *       own thread to write them.
+   *   <li>{@code Logger/DataReceivers}: how long each of the log's writers took, under a key named
+   *       for the writer's class, which for the session's clock is a lambda whose name holds a
+   *       memory address, different in every run.
    *   <li>{@code Console}: what the program printed, which names the port Pitwall was given and the
    *       log's own file, named at random and then for the date.
    * </ul>
@@ -68,7 +69,6 @@ class SessionRepeatsEndToEndTest {
           "/RealOutputs/AlertGroups/Loop/",
           "/SystemStats/EpochTime",
           "/RealOutputs/LoggedRobot/GC",
-          "/RealOutputs/Logger/QueuedCycles",
           "/RealOutputs/Logger/DataReceivers/",
           "/RealOutputs/Console");
 
@@ -148,7 +148,9 @@ class SessionRepeatsEndToEndTest {
       var start = record.getStartData();
       if (ABOUT_THE_COMPUTER.stream().noneMatch(start.name::startsWith)) {
         names.put(start.entry, start.name);
-        keys.put(start.name, new Series(start.type + " " + start.metadata, new ArrayList<>()));
+        // AdvantageKit writes the properties in whatever order its map gives them in that run.
+        var properties = new TreeMap<>(LogMetadataUtil.fromJson(start.metadata));
+        keys.put(start.name, new Series(start.type + " " + properties, new ArrayList<>()));
       }
       return;
     }

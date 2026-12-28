@@ -179,7 +179,7 @@ class TalonModuleWiringTest {
     for (Wiring row : WIRINGS) {
       drive.getSimState().setRawRotorPosition(0);
       encoder.getSimState().setRawPosition(0);
-      encoder.getSimState().setMagnetHealth(MagnetHealthValue.Magnet_Green);
+      encoder.getSimState().setMagnetHealth(MagnetHealthValue.Green);
       // No coupling, so the wheel's reading is its drive's alone.
       ModuleIOTalonFX io =
           new ModuleIOTalonFX(

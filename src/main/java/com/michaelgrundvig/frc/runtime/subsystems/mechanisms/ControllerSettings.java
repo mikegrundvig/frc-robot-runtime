@@ -4,7 +4,6 @@ import static com.michaelgrundvig.frc.world.config.Rules.possessive;
 
 import com.michaelgrundvig.frc.runtime.lib.Said;
 import com.michaelgrundvig.frc.runtime.lib.phoenix.PhoenixMechanism;
-import com.michaelgrundvig.frc.runtime.lib.rev.RevMechanism;
 import com.michaelgrundvig.frc.world.config.Finding;
 import com.michaelgrundvig.frc.world.robot.ControllerPlan;
 import com.michaelgrundvig.frc.world.robot.Driven;
@@ -21,12 +20,12 @@ import java.util.Optional;
  * What a driven joint's motor controllers are told, from its block: how the program drives it
  * ({@link ControllerPlan}), said by the helper for the controllers its block names, a TalonFX's or
  * a TalonFXS's by the Phoenix helper ({@link PhoenixMechanism}), a SPARK's by the REV helper
- * ({@link RevMechanism}), with the definition's absolute encoder its block wires to them. Pure, as
+ * ({@code RevMechanism}), with the definition's absolute encoder its block wires to them. Pure, as
  * they are: no device is touched, so they're worked out as the robot's configuration is checked
  * ({@link Joints#problems}), in the simulator and the tests as on a robot, and what the robot would
  * refuse at startup is refused there first, with the robot's own message; what's doubtful the robot
  * says at startup, wherever it runs ({@link #findings}). On a robot, the joint's IO applies these
- * same settings ({@link JointIOTalon}, {@link JointIOSpark}).
+ * same settings ({@link JointIOTalon}, {@code JointIOSpark}).
  *
  * <p>A joint whose motors aren't wired runs in the simulator alone, on the controller its motor
  * runs on, its plan's stand-in ({@link MechanismWiring.Controller#standIn}): it's checked on that,
@@ -68,7 +67,7 @@ public final class ControllerSettings {
     MechanismControl control = control(joint);
     return switch (plan(math, joint, control).controllers().get(0).controller()) {
       case TALON_FX, TALON_FXS -> talon(math, joint, control).notes();
-      case SPARK_MAX, SPARK_FLEX -> spark(math, joint, control).notes();
+      case SPARK_MAX, SPARK_FLEX -> SparkJoints.notes(math, joint, control);
     };
   }
 
@@ -106,23 +105,6 @@ public final class ControllerSettings {
     }
     return PhoenixMechanism.configure(
         math, plan, Objects.requireNonNull(math.absoluteEncoder(joint)), cancoder.get());
-  }
-
-  /**
-   * A SPARK MAX's or SPARK Flex's settings for a joint, from its block and a control. An encoder on
-   * its data port is the definition's absolute encoder on it.
-   *
-   * @throws IllegalArgumentException for what the plan or the REV helper refuses
-   */
-  static RevMechanism.Settings spark(RobotMath math, Joint joint, MechanismControl control) {
-    ControllerPlan plan = plan(math, joint, control);
-    Optional<MechanismWiring.DataPortEncoder> port =
-        joint.driven().absoluteEncoder().flatMap(Driven.AbsoluteEncoder::dataPort);
-    if (port.isEmpty()) {
-      return RevMechanism.configure(plan);
-    }
-    return RevMechanism.configure(
-        math, plan, Objects.requireNonNull(math.absoluteEncoder(joint)), port.get());
   }
 
   /**

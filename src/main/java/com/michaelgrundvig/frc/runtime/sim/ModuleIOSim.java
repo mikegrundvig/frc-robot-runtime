@@ -46,18 +46,27 @@ import org.wpilib.math.util.MathUtil;
  * old. That wait, with the current limit, sets how high its gains can go before it overshoots, as
  * on a robot.
  *
+ * <p><b>Turning the module turns the drive's motor</b>, through the bevel gear, by the coupling
+ * ratio of the robot's definition ({@code Drivetrain.Module.couplingRatio}). The drive's controller
+ * holds its motor's speed, not its wheel's, so the robot's code adds the coupling's share to the
+ * speed it asks for, and takes it out of what it reads, going by the steering's speed and angle as
+ * it last heard them ({@code ModuleIOTalonFX} does the same). While the steering speeds up or slows
+ * down those are a little old, so the wheel is really driven a little, and its reading is off a
+ * little, as on a robot.
+ *
  * <p><b>What can be wrong with it.</b> Its absolute encoder's zero can be off ({@link
  * SensorErrors}), and knocked further off while it runs. Its encoders' readings can go stale: the
  * wheel turns on, and what the robot's code reads stops changing, as signals that stop arriving do.
  * Its wheel can slip, or keep spinning faster than the floor moves it.
  *
- * <p><b>What is left out.</b> The battery holds 12 V. The drive's supply current limit, with
- * Phoenix's step-down from it ({@code DrivetrainControl.Limits.driveSupplyLowerCurrent}), is not
- * modeled: the supply current reported is what the motor would draw from a steady 12 V with no
- * supply limit. So this tests the code and not the robot's power, and docs/stand-ins.md says when
- * that matters. Both motors' stator current limits are modeled: the drive's caps the torque that
- * accelerates the robot, and the steering's caps how hard the module turns and stops. The motors
- * and their gearing are the robot's definition's ({@code Drivetrain.Module}).
+ * <p><b>What is left out.</b> The drive's torque turning the module back through the coupling. The
+ * battery holds 12 V. The drive's supply current limit, with Phoenix's step-down from it ({@code
+ * DrivetrainControl.Limits.driveSupplyLowerCurrent}), is not modeled: the supply current reported
+ * is what the motor would draw from a steady 12 V with no supply limit. So this tests the code and
+ * not the robot's power, and docs/stand-ins.md says when that matters. Both motors' stator current
+ * limits are modeled: the drive's caps the torque that accelerates the robot, and the steering's
+ * caps how hard the module turns and stops. The motors and their gearing are the robot's
+ * definition's ({@code Drivetrain.Module}).
  */
 final class ModuleIOSim implements ModuleIO {
   private static final double NANOS_PER_SECOND = 1e9;
@@ -120,6 +129,12 @@ final class ModuleIOSim implements ModuleIO {
   /** The wheel's radius as configured, which the motor controllers convert with. */
   private final double wheelRadiusMeters;
 
+  /**
+   * How far turning the module turns the drive's motor, in turns of the wheel for each turn of the
+   * module: the coupling ratio, through the drive's gearing.
+   */
+  private final double wheelTurnsPerModuleTurn;
+
   /** How far the absolute encoder's zero is off: it reads the true angle minus this. */
   private double steerOffsetRadians;
 
@@ -157,7 +172,10 @@ final class ModuleIOSim implements ModuleIO {
   private double steerKd;
 
   private DriveAsk driveAsk = DriveAsk.VOLTAGE;
+
+  /** The speed asked of the drive's motor, as the wheel's: with the coupling's share in it. */
   private double driveSetpointRadPerSec;
+
   private double driveFeedforwardVolts;
 
   /** The voltage the drive's controller asks for: a voltage held, or its velocity loop's output. */
@@ -181,6 +199,9 @@ final class ModuleIOSim implements ModuleIO {
   private double heardSteerRadians;
 
   private double heardSteerRadPerSec;
+
+  /** The steering's speed as the robot's code last read it, for the coupling's share. */
+  private double readSteerRadPerSec;
 
   /** How long until the CANcoder next sends, in nanoseconds: none, when it sends now. */
   private long untilEncoderSendsNanos;
@@ -219,6 +240,7 @@ final class ModuleIOSim implements ModuleIO {
             drivetrain.steerMotors(corner).model(modules.steerGearing().efficiency()),
             modules.steerInertiaOrDefault().in(KilogramSquareMeters),
             modules.steerGearing().ratio());
+    wheelTurnsPerModuleTurn = modules.couplingRatio() / modules.driveGearing().ratio();
     this.steerOffsetRadians = steerOffsetRadians;
     builtSteerOffsetRadians = steerOffsetRadians;
     heardSteerRadians = measuredSteerRadians();
@@ -260,7 +282,7 @@ final class ModuleIOSim implements ModuleIO {
         Optional.of(
             new StaleReadings(
                 drivePositionRadians(),
-                wheel.spinRadPerSec(),
+                driveVelocityRadPerSec(),
                 heardSteerRadians,
                 heardSteerRadPerSec));
   }
@@ -287,8 +309,8 @@ final class ModuleIOSim implements ModuleIO {
   }
 
   /**
-   * Runs the motor controllers through a physics sub-step: the drive's loop once, at the wheel's
-   * speed as the sub-step starts, and the steering's every millisecond, turning the module. The
+   * Runs the motor controllers through a physics sub-step: the steering's loop every millisecond,
+   * turning the module, and the drive's once, at the wheel's speed as the sub-step starts. The
    * drive's motor is about sixty times slower than the steering's, and reads its own sensor, so its
    * loop running once a sub-step changes nothing that matters. Its stator current limit goes to the
    * physics with what the loop asks for: the physics holds the motor to it through the sub-step, as
@@ -298,19 +320,27 @@ final class ModuleIOSim implements ModuleIO {
    */
   void actuate(double seconds, WheelDrive drive) {
     noteWhetherTheDriveWasLimited();
+    slippedRadians += slippingRadPerSec * seconds;
+    double steerRadiansBefore = steerMotor.positionRadians();
+    steer(Math.round(seconds * NANOS_PER_SECOND));
+    drive.steer(trueSteerAngle().getRadians());
+
     if (driveAsk == DriveAsk.VELOCITY) {
-      // The velocity loop: the feedforward, plus kP on the error in the wheel's rim speed. The
-      // gain is in volts per meter a second, so the error in rad/s is put through the radius.
-      double errorRadPerSec = driveSetpointRadPerSec - wheel.spinRadPerSec();
+      // The coupling's share, at the steering's average speed over the sub-step: the steering can
+      // start and stop within one, and the motor controller's own loop, every millisecond, sees
+      // all of it.
+      double steerRadPerSec = (steerMotor.positionRadians() - steerRadiansBefore) / seconds;
+      double motorRadPerSec = wheel.spinRadPerSec() + wheelTurnsPerModuleTurn * steerRadPerSec;
+
+      // The velocity loop: the feedforward, plus kP on the error in the motor's speed, as the
+      // wheel's rim speed. The gain is in volts per meter a second, so the error in rad/s is put
+      // through the radius.
+      double errorRadPerSec = driveSetpointRadPerSec - motorRadPerSec;
       driveVolts = driveFeedforwardVolts + driveKp * errorRadPerSec * wheelRadiusMeters;
     }
     driveVolts = Math.clamp(driveVolts, -Motor.NOMINAL_VOLTS, Motor.NOMINAL_VOLTS);
     drive.drive(driveVolts, driveStatorLimitAmps, Motor.NOMINAL_VOLTS);
     subStepUnread = true;
-
-    slippedRadians += slippingRadPerSec * seconds;
-    steer(Math.round(seconds * NANOS_PER_SECOND));
-    drive.steer(trueSteerAngle().getRadians());
   }
 
   /**
@@ -441,6 +471,7 @@ final class ModuleIOSim implements ModuleIO {
     inputs.steerAngle = new Rotation2d(steerReadingRadians());
     inputs.steerAngleRotations = inputs.steerAngle.getRotations();
     inputs.steerVelocityRadPerSec = steerVelocityReadingRadPerSec();
+    readSteerRadPerSec = inputs.steerVelocityRadPerSec;
     inputs.steerAppliedVolts = steerMotor.appliedVolts();
     // The steering's current is the most it drew since the last loop, not what it draws now. It
     // runs at its limit for a few milliseconds as the module starts and stops a turn, then falls to
@@ -468,20 +499,39 @@ final class ModuleIOSim implements ModuleIO {
     return Math.abs(steerMotor.appliedVolts() * steerMotor.currentAmps()) / Motor.NOMINAL_VOLTS;
   }
 
-  /** What the drive encoder reads: every turn of the wheel, slips too, unless it's stale. */
+  /**
+   * How fast the drive's motor turns, as the wheel's speed: the wheel's, and the coupling's share.
+   */
+  private double driveMotorRadPerSec() {
+    return wheel.spinRadPerSec() + wheelTurnsPerModuleTurn * steerMotor.velocityRadPerSec();
+  }
+
+  /**
+   * What the robot's code makes of the drive's encoder: every turn of the wheel, slips too, unless
+   * it's stale. The coupling's share is taken out by the steering's angle as last heard, so what
+   * the module has turned since is still in it.
+   */
   private double drivePositionRadians() {
     if (stale.isPresent()) {
       return stale.get().drivePositionRadians();
     }
-    return wheel.rotationRadians() + slippedRadians - countedBeforeRestartRadians;
+    double turnedSinceHeard = measuredSteerRadians() - heardSteerRadians;
+    return wheel.rotationRadians()
+        + slippedRadians
+        + wheelTurnsPerModuleTurn * turnedSinceHeard
+        - countedBeforeRestartRadians;
   }
 
-  /** How fast the drive encoder reads the wheel turning, its slipping too, unless it's stale. */
+  /**
+   * How fast the robot's code makes the wheel out to turn, its slipping too, unless it's stale: the
+   * motor's speed, less the coupling's share at the steering's speed as last heard.
+   */
   private double driveVelocityRadPerSec() {
     if (stale.isPresent()) {
       return stale.get().driveVelocityRadPerSec();
     }
-    return wheel.spinRadPerSec() + slippingRadPerSec;
+    double couplingTakenOut = wheelTurnsPerModuleTurn * heardSteerRadPerSec;
+    return driveMotorRadPerSec() - couplingTakenOut + slippingRadPerSec;
   }
 
   /**
@@ -530,7 +580,7 @@ final class ModuleIOSim implements ModuleIO {
   @Override
   public void setDriveVelocity(double wheelRadPerSec, double feedforwardVolts) {
     driveAsk = DriveAsk.VELOCITY;
-    driveSetpointRadPerSec = wheelRadPerSec;
+    driveSetpointRadPerSec = wheelRadPerSec + wheelTurnsPerModuleTurn * readSteerRadPerSec;
     driveFeedforwardVolts = feedforwardVolts;
   }
 

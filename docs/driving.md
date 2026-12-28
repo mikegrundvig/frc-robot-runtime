@@ -25,6 +25,10 @@ deadline, as the example below does. A move reads the time once a loop, as the d
 starts, as a joint move does: its deadline passes in the first loop that starts past it, however
 long that loop's code runs, and a replay of the log judges it the same.
 
+A field pose is in WPILib's field frame, which since 2027 starts at the middle of the field: x toward
+blue's alliance wall, y to the red drivers' left. A blue robot facing away from its drivers faces
+180°, and a red one 0°.
+
 A move to a field pose or a place steers by where the robot thinks it is, its heading included. A
 robot set down on the field has the heading it was placed facing, on the placer's word, until a
 camera backs it. A robot set down crooked or backwards can say so in its status, and a move then
@@ -166,9 +170,9 @@ heading on the way:
 
 ```java
 DriveMove leg = drive.follow(
-    Keyframe.at(new Pose2d(3, 1, Rotation2d.ZERO)),
-    Keyframe.at(new Pose2d(5, 2, Rotation2d.CCW_90DEG)).named("pickup"),
-    Keyframe.at(new Pose2d(7, 2, Rotation2d.PI)));
+    Keyframe.at(new Pose2d(5.27, 3.03, Rotation2d.PI)),
+    Keyframe.at(new Pose2d(3.27, 2.03, Rotation2d.CW_90DEG)).named("pickup"),
+    Keyframe.at(new Pose2d(1.27, 2.03, Rotation2d.ZERO)));
 ```
 
 - **The path's shape** is a smooth curve through the keyframes' places: WPILib's cubic spline. It
@@ -215,7 +219,7 @@ turn, or found from red's own tags). `drive.goTo(place)` and `Keyframe.at(place)
 same move is right on both:
 
 ```java
-static final Place PICKUP = Place.at("Pickup", new Pose2d(5, 2, Rotation2d.CCW_90DEG));
+static final Place PICKUP = Place.at("Pickup", new Pose2d(3.27, 2.03, Rotation2d.CW_90DEG));
 
 static void moves(SwerveDrive drive) {
   DriveMove toTower = drive.goTo(Rebuilt.TOWER);

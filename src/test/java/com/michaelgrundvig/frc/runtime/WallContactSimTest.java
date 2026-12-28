@@ -22,7 +22,7 @@ class WallContactSimTest {
    * In the alliance zone, back to the blue alliance wall, before the bare stretch of it between the
    * outpost's face and the tower's.
    */
-  private static final Pose2d START = new Pose2d(1.5, 2.45, Rotation2d.ZERO);
+  private static final Pose2d START = new Pose2d(6.77, 1.58, Rotation2d.PI);
 
   /** From the robot's center to the back of its bumpers. */
   private static final double HALF_LENGTH =
@@ -43,7 +43,7 @@ class WallContactSimTest {
     for (int loop = 0; loop < loops; loop++) {
       sim.loops(1);
       Pose2d truth = sim.simulation().truePose();
-      nearest = Math.min(nearest, truth.getX());
+      nearest = Math.min(nearest, RobotSim.FIELD.length() / 2 - truth.getX());
       worstError = Math.max(worstError, error());
       felt |= sim.estimate().health().collisionActive();
     }
@@ -92,7 +92,7 @@ class WallContactSimTest {
 
     drive(0.6, 75);
     Stretch stopped = drive(0, 50);
-    assertThat(sim.simulation().truePose().getX()).as("driven off the wall").isGreaterThan(1.5);
+    assertThat(sim.simulation().truePose().getX()).as("driven off the wall").isLessThan(6.77);
     assertThat(stopped.worstErrorMeters())
         .as("the estimate, once it is off the wall")
         .isLessThan(0.05);
@@ -105,14 +105,16 @@ class WallContactSimTest {
    */
   @Test
   void heldAgainstTheHubForTenSecondsTheEstimateStaysPut() {
-    Pose2d beforeTheHub = new Pose2d(2.9, RobotSim.FIELD.width() / 2, Rotation2d.ZERO);
+    Pose2d beforeTheHub = new Pose2d(5.37, 0, Rotation2d.PI);
     startAt(beforeTheHub);
 
     Stretch intoTheHub = drive(1, 560);
 
     Pose2d truth = sim.simulation().truePose();
-    assertThat(truth.getX()).as("against the hub's near face").isBetween(3.5, 3.6);
-    assertThat(truth.getRotation().getDegrees()).as("not turned").isCloseTo(0, within(1.0));
+    assertThat(truth.getX()).as("against the hub's near face").isBetween(4.67, 4.77);
+    assertThat(truth.getRotation().minus(Rotation2d.PI).getDegrees())
+        .as("not turned")
+        .isCloseTo(0, within(1.0));
     assertThat(intoTheHub.worstErrorMeters()).as("the estimate, the whole hold").isLessThan(0.08);
   }
 }
