@@ -5,6 +5,7 @@ import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.Rotations;
 
 import com.michaelgrundvig.frc.runtime.behavior.Debounce;
+import com.michaelgrundvig.frc.runtime.hardware.RevCalls;
 import com.michaelgrundvig.frc.runtime.lib.rev.RevRestarts;
 import com.michaelgrundvig.frc.world.robot.Drivetrain;
 import com.michaelgrundvig.frc.world.robot.DrivetrainControl;
@@ -18,12 +19,13 @@ import com.revrobotics.ResetMode;
 import com.revrobotics.spark.ClosedLoopSlot;
 import com.revrobotics.spark.FeedbackSensor;
 import com.revrobotics.spark.SparkAbsoluteEncoder;
-import com.revrobotics.spark.SparkBase;
 import com.revrobotics.spark.SparkClosedLoopController;
+import com.revrobotics.spark.SparkExtended;
 import com.revrobotics.spark.SparkFlex;
 import com.revrobotics.spark.SparkLowLevel;
 import com.revrobotics.spark.SparkMax;
 import com.revrobotics.spark.config.SparkBaseConfig;
+import com.revrobotics.spark.config.SparkExtendedConfig;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import com.revrobotics.spark.config.SparkMaxConfig;
 import com.revrobotics.util.Signal;
@@ -111,8 +113,8 @@ final class ModuleIOSpark implements ModuleIO {
    */
   static final int RESTART_LOOPS = 5;
 
-  private final SparkBase drive;
-  private final SparkBase steer;
+  private final SparkExtended drive;
+  private final SparkExtended steer;
   private final RelativeEncoder driveEncoder;
   private final SparkAbsoluteEncoder steerEncoder;
   private final SparkClosedLoopController driveLoop;
@@ -136,9 +138,12 @@ final class ModuleIOSpark implements ModuleIO {
    * that restarts. Until the first are sent each is a blank configuration, which changes nothing on
    * a SPARK.
    */
-  private SparkBaseConfig driveTuning;
+  private SparkExtendedConfig driveTuning;
 
-  private SparkBaseConfig steerTuning;
+  private SparkExtendedConfig steerTuning;
+
+  /** The calls to REVLib the tests stand in for. */
+  private final RevCalls rev;
 
   /**
    * Whether each SPARK restarted since it was last asked. A restarted SPARK falls back to what was
@@ -164,9 +169,9 @@ final class ModuleIOSpark implements ModuleIO {
    * What the wiring decides, for each SPARK: saved on it at startup, and again, with its tuning,
    * when it is sent its whole configuration after it didn't take it.
    */
-  private final SparkBaseConfig driveWiring;
+  private final SparkExtendedConfig driveWiring;
 
-  private final SparkBaseConfig steerWiring;
+  private final SparkExtendedConfig steerWiring;
 
   /** Whether each SPARK took what the wiring decides, as the robot started. */
   private final boolean driveWiringTaken;
@@ -222,6 +227,19 @@ final class ModuleIOSpark implements ModuleIO {
       MechanismWiring.Controller steerController,
       Drivetrain.Module module,
       ModuleStartup startup) {
+    this(wiring, port, driveController, steerController, module, startup, new RevCalls());
+  }
+
+  /** The same, with the calls to REVLib the tests stand in for. */
+  ModuleIOSpark(
+      SwerveWiring.ModuleWiring wiring,
+      CANPort port,
+      MechanismWiring.Controller driveController,
+      MechanismWiring.Controller steerController,
+      Drivetrain.Module module,
+      ModuleStartup startup,
+      RevCalls rev) {
+    this.rev = rev;
     startupTries = startup.tries();
     this.driveController = driveController;
     this.steerController = steerController;
@@ -237,8 +255,8 @@ final class ModuleIOSpark implements ModuleIO {
     // What the wiring decides is saved on the SPARKs now. The gains and limits come in configure().
     driveWiring = driveSettings(wiring);
     steerWiring = steerSettings(wiring);
-    driveWiringTaken = applied(startupTries, () -> resetAndSave(drive, driveWiring));
-    steerWiringTaken = applied(startupTries, () -> resetAndSave(steer, steerWiring));
+    driveWiringTaken = applied(startupTries, () -> rev.resetAndSave(drive, driveWiring));
+    steerWiringTaken = applied(startupTries, () -> rev.resetAndSave(steer, steerWiring));
     driveSettings = new DeviceSettings("drive motor " + driveId, startup.sender());
     steerSettings = new DeviceSettings("steering motor " + steerId, startup.sender());
     // Each SPARK's "has reset" warning is cleared now, so that what set it before the robot started
@@ -258,8 +276,8 @@ final class ModuleIOSpark implements ModuleIO {
    * loop running on its motor's own encoder. It sends what this class reads once a robot loop: its
    * motor's position and speed, its output, its current, and the battery's voltage.
    */
-  private SparkBaseConfig driveSettings(SwerveWiring.ModuleWiring wiring) {
-    SparkBaseConfig settings = blank(driveController);
+  private SparkExtendedConfig driveSettings(SwerveWiring.ModuleWiring wiring) {
+    SparkExtendedConfig settings = blank(driveController);
     settings
         .inverted(wiring.drive().turnsClockwise())
         .idleMode(SparkBaseConfig.IdleMode.kBrake)
@@ -281,8 +299,8 @@ final class ModuleIOSpark implements ModuleIO {
    * round. It sends what this class reads once a robot loop: the encoder's angle and turning speed,
    * its output and its current.
    */
-  private SparkBaseConfig steerSettings(SwerveWiring.ModuleWiring wiring) {
-    SparkBaseConfig settings = blank(steerController);
+  private SparkExtendedConfig steerSettings(SwerveWiring.ModuleWiring wiring) {
+    SparkExtendedConfig settings = blank(steerController);
     settings
         .inverted(wiring.steering().turnsClockwise())
         .idleMode(SparkBaseConfig.IdleMode.kBrake)
@@ -305,17 +323,8 @@ final class ModuleIOSpark implements ModuleIO {
     return settings;
   }
 
-  /**
-   * Sends a SPARK its settings after resetting it to REV's defaults, so nothing left on it from
-   * other code survives, and saves the result on it, so a brownout doesn't lose it.
-   */
-  private static REVLibError resetAndSave(SparkBase spark, SparkBaseConfig settings) {
-    return spark.configure(
-        settings, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
-  }
-
   /** Sends a SPARK more settings on top of what it has, and saves the result on it. */
-  private static REVLibError addAndSave(SparkBase spark, SparkBaseConfig settings) {
+  private static REVLibError addAndSave(SparkExtended spark, SparkExtendedConfig settings) {
     return spark.configure(
         settings, ResetMode.kNoResetSafeParameters, PersistMode.kPersistParameters);
   }
@@ -324,12 +333,11 @@ final class ModuleIOSpark implements ModuleIO {
    * Sends a SPARK settings while the robot runs: on top of what it has, without waiting for it to
    * confirm, and without saving, since tuning belongs to the session.
    */
-  private static void sendWhileRunning(SparkBase spark, SparkBaseConfig settings) {
+  private static void sendWhileRunning(SparkExtended spark, SparkExtendedConfig settings) {
     spark.configureAsync(
         settings, ResetMode.kNoResetSafeParameters, PersistMode.kNoPersistParameters);
   }
 
-  /** A SPARK of the kind the wiring names, a Flex or a MAX, driving a brushless motor. */
   /**
    * Whether the module's absolute encoder, on the steering SPARK's data port, reads inverted: its
    * wiring's {@code .inverted()}. A SPARK steers by its data port, so the robot's definition
@@ -343,15 +351,15 @@ final class ModuleIOSpark implements ModuleIO {
         "a SPARK steers by the encoder on its data port, and this module's is a CANcoder");
   }
 
-  private static SparkBase spark(MechanismWiring.Controller controller, CANPort port, int id) {
+  private static SparkExtended spark(MechanismWiring.Controller controller, CANPort port, int id) {
     if (controller == MechanismWiring.Controller.SPARK_FLEX) {
-      return new SparkFlex(port, id, SparkLowLevel.MotorType.kBrushless);
+      return RevCalls.kept(new SparkFlex(port, id, SparkLowLevel.MotorType.kBrushless));
     }
-    return new SparkMax(port, id, SparkLowLevel.MotorType.kBrushless);
+    return RevCalls.kept(new SparkMax(port, id, SparkLowLevel.MotorType.kBrushless));
   }
 
   /** An empty configuration for a SPARK: only what's set on it is applied. */
-  private static SparkBaseConfig blank(MechanismWiring.Controller controller) {
+  private static SparkExtendedConfig blank(MechanismWiring.Controller controller) {
     if (controller == MechanismWiring.Controller.SPARK_FLEX) {
       return new SparkFlexConfig();
     }
@@ -364,7 +372,7 @@ final class ModuleIOSpark implements ModuleIO {
    */
   private static boolean applied(int tries, Supplier<REVLibError> attempt) {
     for (int i = 0; i < tries; i++) {
-      if (attempt.get() == REVLibError.kOk) {
+      if (RevCalls.took(attempt.get())) {
         return true;
       }
     }
@@ -413,23 +421,23 @@ final class ModuleIOSpark implements ModuleIO {
    * force as the send is made; a configuration is never changed once made ({@link #configure} makes
    * new ones), so the sender can read it while the loop goes on.
    */
-  private static BooleanSupplier wholeConfiguration(
-      SparkBase spark, SparkBaseConfig wiring, SparkBaseConfig tuning) {
+  private BooleanSupplier wholeConfiguration(
+      SparkExtended spark, SparkExtendedConfig wiring, SparkExtendedConfig tuning) {
     return () -> {
-      if (resetAndSave(spark, wiring) != REVLibError.kOk) {
+      if (!RevCalls.took(rev.resetAndSave(spark, wiring))) {
         return false;
       }
-      return addAndSave(spark, tuning) == REVLibError.kOk;
+      return RevCalls.took(addAndSave(spark, tuning));
     };
   }
 
   /** The steering SPARK: for the tests, which read what it was told through REV's simulation. */
-  SparkBase steer() {
+  SparkExtended steer() {
     return steer;
   }
 
   /** The drive SPARK, likewise. */
-  SparkBase drive() {
+  SparkExtended drive() {
     return drive;
   }
 
@@ -487,8 +495,8 @@ final class ModuleIOSpark implements ModuleIO {
    * Whether a SPARK restarted since the last loop, from its sticky "has reset" warning. Its faults
    * are cleared when it did, so that its next restart can show.
    */
-  private static boolean restarted(SparkBase spark, RevRestarts restarts) {
-    if (!restarts.happened(spark.getStickyWarnings())) {
+  private boolean restarted(SparkExtended spark, RevRestarts restarts) {
+    if (!restarts.happened(rev.stickyWarnings(spark))) {
       return false;
     }
     spark.clearFaults();
@@ -644,12 +652,12 @@ final class ModuleIOSpark implements ModuleIO {
         wheelRadPerSec / TWO_PI + couplingRatio * steerRotationsPerSecond / driveGearing;
     // The SPARK's loop runs on its motor's speed, in turns a minute.
     double motorRpm = wheelRotationsPerSecond * driveGearing * SECONDS_PER_MINUTE;
-    driveLoop.setSetpoint(
+    rev.ask(
+        driveLoop,
         motorRpm,
         SparkLowLevel.ControlType.kVelocity,
         ClosedLoopSlot.kSlot0,
-        feedforwardVolts,
-        SparkClosedLoopController.ArbFFUnits.kVoltage);
+        feedforwardVolts);
   }
 
   @Override
@@ -660,12 +668,12 @@ final class ModuleIOSpark implements ModuleIO {
     double encoderReading = encoderTurns - Math.floor(encoderTurns);
     // The steering's damping: volts against the module's measured turning speed.
     double dampingVolts = -steerKd * TWO_PI * steerRotationsPerSecond;
-    steerLoop.setSetpoint(
+    rev.ask(
+        steerLoop,
         encoderReading,
         SparkLowLevel.ControlType.kPosition,
         ClosedLoopSlot.kSlot0,
-        dampingVolts,
-        SparkClosedLoopController.ArbFFUnits.kVoltage);
+        dampingVolts);
   }
 
   @Override

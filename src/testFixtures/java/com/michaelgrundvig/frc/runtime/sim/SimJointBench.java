@@ -99,6 +99,7 @@ public final class SimJointBench implements JointBench {
       case RESTART_THE_LEADER,
           SILENCE_THE_LEADER,
           SILENCE_A_FOLLOWER,
+          SHOW_CURRENT_EITHER_WAY,
           INTEGRATE_IN_TIME,
           TURN_THE_MOTOR_APART_FROM_ITS_LOOPS_ENCODER ->
           Optional.empty();

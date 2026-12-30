@@ -5,7 +5,7 @@ pivot seeded,to a point, falling,6.944444656,0,-3.753086090
 pivot seeded,at a speed,716.197265625,1,3.116783619
 pivot seeded,at a speed back,-477.464843750,1,0.193185106
 pivot seeded,to a point, moving,4.166666508,0,-0.859361649
-pivot seeded,at a speed, moving,716.197265625,1,1.957805872
+pivot seeded,at a speed, moving,716.197265625,1,1.957805753
 pivot at 30° back,hold where it rests,0.104166664,0,0.341056079
 pivot at 30° back,to a point, rising,3.125000000,0,2.403527737
 pivot at 30° back,to a point, falling,6.944444656,0,-3.857115030
@@ -35,4 +35,4 @@ roller,at a speed back,-57.295780182,1,-0.140000001
 roller,to a point, moving,0.500000000,0,0.109999999
 roller,at a speed, moving,85.943672180,1,0.159999996
 pivot closed on its encoder,to a point, rising,0.437500000,0,2.658272982
-pivot closed on its encoder,at a speed,19.098592758,1,1.592461586
+pivot closed on its encoder,at a speed,19.098592758,1,1.592661142

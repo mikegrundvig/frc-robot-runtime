@@ -1,6 +1,7 @@
 package com.michaelgrundvig.frc.runtime.subsystems.mechanisms;
 
 import com.michaelgrundvig.frc.runtime.behavior.Debounce;
+import com.michaelgrundvig.frc.runtime.hardware.RevCalls;
 import com.michaelgrundvig.frc.runtime.lib.rev.RevMechanism;
 import com.michaelgrundvig.frc.runtime.lib.rev.RevRestarts;
 import com.michaelgrundvig.frc.runtime.lib.wiring.CanPorts;
@@ -24,10 +25,11 @@ import com.revrobotics.spark.ClosedLoopSlot;
 import com.revrobotics.spark.SparkAbsoluteEncoder;
 import com.revrobotics.spark.SparkBase;
 import com.revrobotics.spark.SparkClosedLoopController;
+import com.revrobotics.spark.SparkExtended;
 import com.revrobotics.spark.SparkFlex;
 import com.revrobotics.spark.SparkLowLevel;
 import com.revrobotics.spark.SparkMax;
-import com.revrobotics.spark.config.SparkBaseConfig;
+import com.revrobotics.spark.config.SparkExtendedConfig;
 import com.revrobotics.util.Signal;
 import java.util.ArrayList;
 import java.util.List;
@@ -118,16 +120,18 @@ public final class JointIOSpark implements JointIO {
    * restart it reports, so that the next one can show.
    */
   private static final class Restarts {
-    private final SparkBase spark;
+    private final SparkExtended spark;
+    private final RevCalls rev;
     private final RevRestarts seen = new RevRestarts();
 
-    Restarts(SparkBase spark) {
+    Restarts(SparkExtended spark, RevCalls rev) {
       this.spark = spark;
+      this.rev = rev;
       spark.clearFaults();
     }
 
     boolean happened() {
-      if (!seen.happened(spark.getStickyWarnings())) {
+      if (!seen.happened(rev.stickyWarnings(spark))) {
         return false;
       }
       spark.clearFaults();
@@ -140,7 +144,7 @@ public final class JointIOSpark implements JointIO {
    *
    * @param answers whether it has sent its faults within the last half second
    */
-  private record FollowingSpark(SparkBase spark, Restarts restarts, Debounce answers) {}
+  private record FollowingSpark(SparkExtended spark, Restarts restarts, Debounce answers) {}
 
   /**
    * The absolute encoder on the leader's data port.
@@ -153,7 +157,7 @@ public final class JointIOSpark implements JointIO {
    */
   private record DataPortEncoder(SparkAbsoluteEncoder reading, AbsoluteReader reader) {}
 
-  private final SparkBase leader;
+  private final SparkExtended leader;
   private final List<FollowingSpark> followers;
 
   /** The leader's own count of its motor's turns. */
@@ -174,6 +178,10 @@ public final class JointIOSpark implements JointIO {
   private final String unconfigured;
 
   private final Debounce leaderAnswers = silentAfterHalfASecond();
+
+  /** The calls to REVLib the tests stand in for. */
+  private final RevCalls rev;
+
   private final Restarts leaderRestarts;
 
   /** The REV settings for this joint under a given control: its block's, or the pit's. */
@@ -231,28 +239,12 @@ public final class JointIOSpark implements JointIO {
    * @param pins the switches on them, from the robot's sensor wiring
    */
   public JointIOSpark(RobotMath math, Joint joint, ControllerPins pins) {
-    this(math, joint, pins, new Startup());
+    this(math, joint, pins, new RevCalls());
   }
 
-  /**
-   * How a SPARK is sent its whole configuration at startup: reset to REV's defaults, the settings
-   * applied, and the result saved on it, so a brownout falls back to these settings. REV's
-   * simulated SPARKs take whatever they are sent, so the tests of a SPARK that doesn't stand in
-   * here.
-   */
-  static class Startup {
-    /** Sends one SPARK its whole configuration, waits for it, and returns its answer. */
-    REVLibError configure(SparkBase spark, SparkBaseConfig settings) {
-      return spark.configure(
-          settings, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
-    }
-  }
-
-  /**
-   * The same, with how the SPARKs are sent their configuration at startup. For the tests, which
-   * have a SPARK not take it ({@link Startup}).
-   */
-  JointIOSpark(RobotMath math, Joint joint, ControllerPins pins, Startup startup) {
+  /** The same, with the calls to REVLib the tests stand in for ({@link RevCalls}). */
+  public JointIOSpark(RobotMath math, Joint joint, ControllerPins pins, RevCalls rev) {
+    this.rev = rev;
     List<MechanismWiring.Device> wired =
         joint.driven().motors().map(Driven.Motors::controllers).orElse(List.of());
     if (wired.isEmpty()) {
@@ -278,15 +270,15 @@ public final class JointIOSpark implements JointIO {
     // A SPARK that never confirms is noted and runs on what was saved on it before.
     List<String> neverConfirmed = new ArrayList<>();
     leader = open(port, wiredLeader.id());
-    SparkBaseConfig leaderSettings = settings.leader();
+    SparkExtendedConfig leaderSettings = settings.leader();
     RevMechanism.limits(leaderSettings.limitSwitch, pins);
-    if (!confirmed(() -> startup.configure(leader, leaderSettings))) {
+    if (!confirmed(() -> rev.resetAndSave(leader, leaderSettings))) {
       neverConfirmed.add("motor " + wiredLeader.id());
     }
-    List<SparkBase> following = new ArrayList<>();
+    List<SparkExtended> following = new ArrayList<>();
     for (RevMechanism.Follower each : settings.followers()) {
-      SparkBase follower = open(port, each.id());
-      if (!confirmed(() -> startup.configure(follower, each.config()))) {
+      SparkExtended follower = open(port, each.id());
+      if (!confirmed(() -> rev.resetAndSave(follower, each.config()))) {
         neverConfirmed.add("motor " + each.id());
       }
       following.add(follower);
@@ -295,10 +287,10 @@ public final class JointIOSpark implements JointIO {
 
     // Each SPARK's "has reset" warning is cleared now, the leader's and then each follower's, so
     // that what set it before the robot started is not taken for a restart.
-    leaderRestarts = new Restarts(leader);
+    leaderRestarts = new Restarts(leader, rev);
     List<Restarts> followerRestarts = new ArrayList<>();
-    for (SparkBase follower : following) {
-      followerRestarts.add(new Restarts(follower));
+    for (SparkExtended follower : following) {
+      followerRestarts.add(new Restarts(follower, rev));
     }
     // Each follower's half second of silence is counted from here, once every SPARK has been
     // configured and cleared, and not from partway through startup.
@@ -320,17 +312,17 @@ public final class JointIOSpark implements JointIO {
   }
 
   /** Opens a SPARK of the joint's kind, driving a brushless motor. */
-  private SparkBase open(CANPort port, int id) {
+  private SparkExtended open(CANPort port, int id) {
     if (controller == MechanismWiring.Controller.SPARK_FLEX) {
-      return new SparkFlex(port, id, SparkLowLevel.MotorType.kBrushless);
+      return RevCalls.kept(new SparkFlex(port, id, SparkLowLevel.MotorType.kBrushless));
     }
-    return new SparkMax(port, id, SparkLowLevel.MotorType.kBrushless);
+    return RevCalls.kept(new SparkMax(port, id, SparkLowLevel.MotorType.kBrushless));
   }
 
   /** Whether a SPARK confirmed something it was sent at startup, after a few tries. */
   private static boolean confirmed(Supplier<REVLibError> attempt) {
     for (int i = 0; i < STARTUP_TRIES; i++) {
-      if (attempt.get() == REVLibError.kOk) {
+      if (RevCalls.took(attempt.get())) {
         return true;
       }
     }
@@ -342,7 +334,7 @@ public final class JointIOSpark implements JointIO {
    * leaving its other settings as they are, and without saving, since what is sent while running
    * (the pit's tuning, soft limits switched off for homing) belongs to the session.
    */
-  private static void sendWhileRunning(SparkBase spark, SparkBaseConfig change) {
+  private static void sendWhileRunning(SparkExtended spark, SparkExtendedConfig change) {
     spark.configureAsync(
         change, ResetMode.kNoResetSafeParameters, PersistMode.kNoPersistParameters);
   }
@@ -352,12 +344,12 @@ public final class JointIOSpark implements JointIO {
   }
 
   /** The leading SPARK. For the tests, which read what it was told through REV's simulation. */
-  SparkBase leader() {
+  SparkExtended leader() {
     return leader;
   }
 
   /** A following SPARK, from 0 in block order. For the tests, as the leader is. */
-  SparkBase follower(int index) {
+  SparkExtended follower(int index) {
     return followers.get(index).spark();
   }
 
@@ -376,7 +368,7 @@ public final class JointIOSpark implements JointIO {
    * current limit ({@link RevMechanism.Settings#tuning}). The rest of the tuning is in {@link
    * #settings}, which the robot works its volts out from each loop.
    */
-  private void sendTuning(SparkBase spark) {
+  private void sendTuning(SparkExtended spark) {
     sendWhileRunning(spark, settings.tuning(controller, tuned));
   }
 
@@ -577,7 +569,7 @@ public final class JointIOSpark implements JointIO {
    *
    * @return whether the SPARK answered
    */
-  private static boolean readFaults(SparkBase spark, int[] faults, int index) {
+  private static boolean readFaults(SparkExtended spark, int[] faults, int index) {
     Signal<SparkBase.Faults> faultBits = spark.getFaults();
     Signal<SparkBase.Warnings> warningBits = spark.getWarnings();
     boolean answered = faultBits.isValid() && warningBits.isValid();
@@ -610,12 +602,12 @@ public final class JointIOSpark implements JointIO {
         feedforwardVolts
             + plan.feedforward(position, velocity, 0)
             + plan.kD() * (velocity - speedLastRead);
-    loop.setSetpoint(
+    rev.ask(
+        loop,
         loopTurns(position),
         SparkLowLevel.ControlType.kPosition,
         ClosedLoopSlot.kSlot0,
-        volts,
-        SparkClosedLoopController.ArbFFUnits.kVoltage);
+        volts);
   }
 
   /**
@@ -626,12 +618,12 @@ public final class JointIOSpark implements JointIO {
   public void setVelocity(double velocity) {
     obeySoftLimitsAgain();
     double positionLastRead = rotations.fromRotations(positionRotations);
-    loop.setSetpoint(
+    rev.ask(
+        loop,
         rotations.toRotations(velocity) * settings.loopRatio() * SECONDS_PER_MINUTE,
         SparkLowLevel.ControlType.kVelocity,
         ClosedLoopSlot.kSlot1,
-        settings.plan().feedforward(positionLastRead, velocity, 0),
-        SparkClosedLoopController.ArbFFUnits.kVoltage);
+        settings.plan().feedforward(positionLastRead, velocity, 0));
   }
 
   @Override

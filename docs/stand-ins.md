@@ -7,7 +7,6 @@ delete the row when you replace it.
 | Stand-in | Stands in for | Replace when |
 |---|---|---|
 | The swerve drivetrain, `runtime/src/main/java/com/michaelgrundvig/frc/runtime/subsystems/drive/`, including its CTRE hardware code (`PhoenixDrivetrain`: TalonFX drive and steering, CANcoders, a Pigeon 2, and the thread that reads them at 250 Hz) | AdvantageKit's swerve templates, which bring the same for CTRE and REV hardware. Only the drivetrain goes: where the robot is belongs to localization (`LocalizationService` in the localization library: the estimator, choosing between the gyro and the backup IMU, trusting the wheels; fed and logged by `subsystems/localization`), and the simulated world to `com.michaelgrundvig.frc.runtime.sim`, and both stay. Theirs needs one addition, an adapter that reports `DrivetrainReadings` each loop (every wheel reading, both IMUs, and the velocity), and to take its pose from `Localization` rather than its own estimator. Keep what ours adds if theirs lacks it: the steer-drive coupling, the IMU's attitude and acceleration (localization checks the wheels against them for slip), and not a number for an acceleration an IMU can't read. | Not out yet: AdvantageKit 27.0.0-beta-1 lists its swerve templates as not available, waiting for vendor libraries; only their source is in its repository. When they ship, compare the two on a robot before replacing anything |
-| PhotonLib, pinned to a development build (`vendordeps/photonlib.json`, dev-v2027.0.0-alpha-2-111-g84ebe057) that exists only in PhotonVision's snapshots repository, not in its releases. The dependency checksums (the robot template's `docs/upgrading.md`) flag it if it's replaced there | A PhotonLib release for WPILib 2027.1. Its one 2027 release (alpha-2, May 2026) targets alpha 5. The coprocessor must run the same PhotonVision version as the pinned library. | PhotonVision releases a build for the WPILib version in use |
 
 ## Prerelease dependencies
 
@@ -28,23 +27,25 @@ Released, but betas: each is tied to one WPILib beta, and moves with it.
   `canivore-usb` package ([canivore.md](canivore.md)). No Pro license is assumed: no FOC, and the
   steering reads its CANcoder as a remote sensor.
 
+- **PhotonLib v2027.0.0-beta-1** (`vendordeps/photonlib.json`). The coprocessor must run the same
+  PhotonVision version as the library.
+
+- **REVLib 2027.0.0-beta-1** (`vendordeps/REVLib.json`), for SPARK MAX and SPARK Flex. REV brings
+  its library out after a WPILib beta, not with it. So all that needs it is in `src/rev/`, with its
+  tests in `src/revTest/` and `src/revTestFixtures/`, and `src/norev/` stands in for a build without
+  it: take `REVLib.json` out of `vendordeps/`, and a robot whose configuration names a SPARK still
+  builds and simulates, and on a robot what is on a SPARK stays still and raises an alert saying so.
+
+  REV's simulation runs a SPARK's own firmware, and against it the tests show the settings, loops,
+  soft limits, limit switches and followers, and an encoder on the data port: `zeroOffset` is the
+  raw reading where it reads zero, taken before inverting, and a loop closed on that encoder runs in
+  its turns. Not yet seen on a real SPARK: its direction (REV's convention is counterclockwise
+  positive, seen facing its shaft, as Phoenix's is), that one already enabled runs on the settings it
+  refuses to save, and what a loop does when the data port's encoder is unplugged.
+
 ## Waiting on
 
 Each waits on its library's build for WPILib 2027.1.
-
-- **REV hardware (SPARK MAX and SPARK Flex):** the code is written and kept, but is not in the build,
-  because REV has no REVLib for WPILib 2027.1 yet: its newest, 2027.0.0-alpha-9, is for alpha 7. It
-  is in `src/rev/`, with its tests in `src/revTest/` and `src/revTestFixtures/`. Putting REVLib's
-  file in `vendordeps/` as `REVLib.json` builds it in place of the stand-ins in `src/norev/`, with
-  nothing else to change. Until then a robot whose configuration names a SPARK still builds and
-  simulates, and on a robot that joint, or a drivetrain on SPARKs, stays still and raises an alert
-  saying so. Two things about a
-  SPARK are to be confirmed on a robot when it is back: its direction (REV's convention is
-  counterclockwise positive, seen facing its shaft, as Phoenix's is), and how it reads an encoder on
-  its data port (its `zeroOffset` the raw reading where it reads zero, before inverting, and its
-  reading from 0 to 1, as REV documents them, neither of which REV's simulation applies). For a
-  SPARK whose loop closes on that encoder, so are its soft limits on the encoder's turns, its speed
-  in the encoder's RPM, and what it does when the encoder is unplugged.
 
 - **A path tool's files:** PathPlannerLib and ChoreoLib, whose newest builds are for WPILib alpha 7.
   Autos themselves are the template's now ([autos](autos.md)): declared in `Controls`, chosen in

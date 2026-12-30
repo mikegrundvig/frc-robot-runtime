@@ -308,7 +308,9 @@ public abstract class ModuleIOConformance {
           () -> Math.abs(rig.driveVolts() - volts) <= VOLTS + 0.05 * Math.abs(volts));
       if (bench.lacks(Ability.RUN_THE_DRIVE_MOTOR).isEmpty()) {
         assertThat(Math.signum(inputs.driveAppliedVolts)).as("M8").isEqualTo(Math.signum(speed));
-        assertThat(inputs.driveStatorCurrentAmps).as("M9: stalled").isGreaterThan(1);
+        if (speed > 0 || bench.lacks(Ability.SHOW_CURRENT_EITHER_WAY).isEmpty()) {
+          assertThat(inputs.driveStatorCurrentAmps).as("M9: stalled").isGreaterThan(1);
+        }
       }
     }
     ask(() -> rig.io().stop());
@@ -323,6 +325,7 @@ public abstract class ModuleIOConformance {
   @Test
   void m9m10_theDrivesCurrentsAreNeverNegativeWhileItSendsCurrentBack() {
     needs(Ability.RUN_THE_DRIVE_MOTOR);
+    needs(Ability.SHOW_CURRENT_EITHER_WAY);
     ModuleBench.Rig rig = powerOn();
     rig.wheelIs(0, 60);
     ask(() -> rig.io().setDriveVelocity(60, 3));

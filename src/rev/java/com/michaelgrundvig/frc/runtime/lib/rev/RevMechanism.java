@@ -18,6 +18,7 @@ import com.revrobotics.spark.ClosedLoopSlot;
 import com.revrobotics.spark.FeedbackSensor;
 import com.revrobotics.spark.config.LimitSwitchConfig;
 import com.revrobotics.spark.config.SparkBaseConfig;
+import com.revrobotics.spark.config.SparkExtendedConfig;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import com.revrobotics.spark.config.SparkMaxConfig;
 import java.util.ArrayList;
@@ -116,7 +117,7 @@ public final class RevMechanism {
    */
   public record Settings(
       ControllerPlan plan,
-      SparkBaseConfig leader,
+      SparkExtendedConfig leader,
       List<Follower> followers,
       double rotorRatio,
       double loopRatio,
@@ -152,8 +153,9 @@ public final class RevMechanism {
      * gravity) are worked out on the robot each loop from {@link #plan}, and a SPARK has no supply
      * current limit to set.
      */
-    public SparkBaseConfig tuning(MechanismWiring.Controller controller, MechanismControl control) {
-      SparkBaseConfig tuning = blank(controller);
+    public SparkExtendedConfig tuning(
+        MechanismWiring.Controller controller, MechanismControl control) {
+      SparkExtendedConfig tuning = blank(controller);
       tuning.smartCurrentLimit(statorAmps(control));
       tuning
           .closedLoop
@@ -167,9 +169,9 @@ public final class RevMechanism {
      * Only the soft limits' on-off switches, both set the same way. They are switched off while the
      * joint homes past them.
      */
-    public SparkBaseConfig softLimitsEnabled(
+    public SparkExtendedConfig softLimitsEnabled(
         MechanismWiring.Controller controller, boolean enabled) {
-      SparkBaseConfig limits = blank(controller);
+      SparkExtendedConfig limits = blank(controller);
       limits.softLimit.forwardSoftLimitEnabled(enabled).reverseSoftLimitEnabled(enabled);
       return limits;
     }
@@ -182,7 +184,7 @@ public final class RevMechanism {
    * @param config its settings: following the leader, turning the same way or the opposite way as
    *     the wiring's directions say, with the leader's current limit and idle mode
    */
-  public record Follower(int id, SparkBaseConfig config) {}
+  public record Follower(int id, SparkExtendedConfig config) {}
 
   /**
    * Sets a SPARK's two limit inputs from what is wired to them ({@link ControllerPins}). Each input
@@ -322,7 +324,7 @@ public final class RevMechanism {
             : new LoopSensor(FeedbackSensor.kPrimaryEncoder, rotorRatio, 0);
     int statorAmps = statorAmps(plan.control());
 
-    SparkBaseConfig leader = blank(controller);
+    SparkExtendedConfig leader = blank(controller);
     leader.inverted(leading.turnsClockwise());
     setOutput(leader, plan, statorAmps);
 
@@ -413,12 +415,13 @@ public final class RevMechanism {
    *
    * @return the same configuration, to set more on
    */
-  private static SparkBaseConfig setOutput(
-      SparkBaseConfig config, ControllerPlan plan, int statorAmps) {
-    return config
+  private static SparkExtendedConfig setOutput(
+      SparkExtendedConfig config, ControllerPlan plan, int statorAmps) {
+    config
         .idleMode(plan.brakes() ? SparkBaseConfig.IdleMode.kBrake : SparkBaseConfig.IdleMode.kCoast)
         .smartCurrentLimit(statorAmps)
         .voltageCompensation(Motor.NOMINAL_VOLTS);
+    return config;
   }
 
   /**
@@ -426,7 +429,7 @@ public final class RevMechanism {
    * (slot 1), and its kI for positions when the plan has one.
    */
   private static void setLoop(
-      SparkBaseConfig leader,
+      SparkExtendedConfig leader,
       LoopSensor loopSensor,
       double positionKp,
       double velocityKp,
@@ -453,7 +456,7 @@ public final class RevMechanism {
    * @return those limits, lower then upper
    */
   private static double[] setSoftLimits(
-      SparkBaseConfig leader,
+      SparkExtendedConfig leader,
       MechanismRotations rotations,
       LoopSensor loopSensor,
       MechanismControl.SoftLimits limits) {
@@ -475,7 +478,7 @@ public final class RevMechanism {
    * reading wraps where the joint never is. The reading is sent once a robot loop.
    */
   private static void setDataPortEncoder(
-      SparkBaseConfig leader,
+      SparkExtendedConfig leader,
       MechanismWiring.Controller controller,
       OnDataPort onDataPort,
       EncoderScale encoder) {
@@ -501,7 +504,7 @@ public final class RevMechanism {
     List<MechanismWiring.Device> controllers = plan.controllers();
     List<Follower> followers = new ArrayList<>();
     for (MechanismWiring.Device motor : controllers.subList(1, controllers.size())) {
-      SparkBaseConfig follower = blank(controller);
+      SparkExtendedConfig follower = blank(controller);
       setOutput(follower, plan, statorAmps).follow(leading.id(), plan.opposes(motor));
       followers.add(new Follower(motor.id(), follower));
     }
@@ -512,7 +515,7 @@ public final class RevMechanism {
    * An empty configuration for the kind of SPARK. Only what is set on a configuration is sent, so
    * one built from this changes nothing it does not name.
    */
-  private static SparkBaseConfig blank(MechanismWiring.Controller controller) {
+  private static SparkExtendedConfig blank(MechanismWiring.Controller controller) {
     if (controller == MechanismWiring.Controller.SPARK_FLEX) {
       return new SparkFlexConfig();
     }

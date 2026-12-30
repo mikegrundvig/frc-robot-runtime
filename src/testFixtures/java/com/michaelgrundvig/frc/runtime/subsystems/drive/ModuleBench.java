@@ -36,7 +36,9 @@ public interface ModuleBench {
     /** Showing the voltage across the steering motor ({@link Rig#steerVolts}). */
     SHOW_THE_STEERINGS_VOLTS,
     /** Running the drive motor itself, so the driver has its voltage and current to report. */
-    RUN_THE_DRIVE_MOTOR
+    RUN_THE_DRIVE_MOTOR,
+    /** Showing the current through a drive motor driven backward, as well as forward. */
+    SHOW_CURRENT_EITHER_WAY
   }
 
   /** One driver, powered on against its simulated devices. */

@@ -516,8 +516,7 @@ interface is in the runtime, beside the drivers that exist.
 
 ### Supported today
 
-- Motor controllers for joints: TalonFX, TalonFXS, SPARK MAX, SPARK Flex. The SPARKs wait for REV's
-  build for WPILib 2027.1 ([stand-ins](stand-ins.md#waiting-on)).
+- Motor controllers for joints: TalonFX, TalonFXS, SPARK MAX, SPARK Flex.
 - Motors with presets: Kraken X60 and X44, Falcon 500, Minion, NEO, NEO Vortex, NEO 550.
 - Absolute encoders: a CANcoder, an encoder on a SPARK's data port, or a duty-cycle or analog
   encoder on a Systemcore port. A SPARK does not read a CANcoder.

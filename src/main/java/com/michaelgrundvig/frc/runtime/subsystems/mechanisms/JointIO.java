@@ -342,7 +342,9 @@ public interface JointIO {
    * <p>Every one of them is in force from the next request on, wherever it runs. A TalonFX holds
    * them all in its two slots, one for positions and one for speeds. A SPARK holds its kP, its kI
    * and the limit on the current through its motor; its kD and kS the robot works out each loop,
-   * and it has no limit on what it draws from the battery.
+   * and it has no limit on what it draws from the battery. A SPARK whose kI is tuned to nothing
+   * adds no more, and keeps the volts it had added until the joint is next stopped or driven
+   * another way.
    */
   default void retune(MechanismControl control) {}
 }

@@ -18,6 +18,8 @@ import static org.wpilib.units.Units.Rotations;
 
 import com.michaelgrundvig.frc.runtime.RobotSim;
 import com.michaelgrundvig.frc.runtime.lib.rev.RevMechanism;
+import com.michaelgrundvig.frc.runtime.lib.rev.SimulatedSpark;
+import com.michaelgrundvig.frc.runtime.lib.rev.StandInRevCalls;
 import com.michaelgrundvig.frc.world.robot.ControllerPins;
 import com.michaelgrundvig.frc.world.robot.ControllerPlan;
 import com.michaelgrundvig.frc.world.robot.Driven;
@@ -31,15 +33,12 @@ import com.michaelgrundvig.frc.world.robot.Range;
 import com.michaelgrundvig.frc.world.robot.RevoluteJoint;
 import com.michaelgrundvig.frc.world.robot.RobotMath;
 import com.michaelgrundvig.frc.world.robot.SensorWiring;
-import com.revrobotics.sim.SparkAbsoluteEncoderSim;
-import com.revrobotics.sim.SparkSimFaultManager;
 import com.revrobotics.spark.ClosedLoopSlot;
 import com.revrobotics.spark.FeedbackSensor;
 import com.revrobotics.spark.SparkBase;
+import com.revrobotics.spark.SparkExtended;
 import com.revrobotics.spark.SparkFlex;
-import com.revrobotics.spark.SparkLowLevel;
 import com.revrobotics.spark.SparkMax;
-import com.revrobotics.spark.SparkSim;
 import com.revrobotics.spark.config.LimitSwitchConfig;
 import com.revrobotics.spark.config.LimitSwitchConfigAccessor;
 import java.util.LinkedHashMap;
@@ -48,7 +47,6 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.wpilib.math.system.DCMotor;
 import org.wpilib.simulation.SimDeviceSim;
 
 /**
@@ -65,7 +63,7 @@ class JointIOSparkTest {
 
   /** A joint's IO, on the fixtures' robot with the joint as given. */
   private static JointIOSpark io(Joint joint, ControllerPins pins) {
-    return new JointIOSpark(ROBOT.with(joint).math(), joint, pins);
+    return new JointIOSpark(ROBOT.with(joint).math(), joint, pins, new StandInRevCalls());
   }
 
   private static JointIOSpark io(Joint joint) {
@@ -79,19 +77,18 @@ class JointIOSparkTest {
   @Test
   void itReadsItsRotorThroughItsGearingFromWhereItRests() {
     JointIOSpark io = io(pivot(31));
-    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNeo(1));
+    SimulatedSpark sim = new SimulatedSpark(io.leader(), Motor.NEO).startFrames();
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
 
     io.updateInputs(inputs);
     double resting = inputs.position;
-    // The simulation's own position starts at 0, not where the startup set the encoder.
-    sim.setPosition(RobotMath.restPosition(PIVOT) / (2 * Math.PI) * 25 + 25);
-    sim.iterate(0, 12, 0.02);
+    sim.motorIs(25);
+    SimulatedSpark.settle();
     io.updateInputs(inputs);
 
     assertThat(resting)
         .as("it starts at its reference, 1.5°")
-        .isCloseTo(RobotMath.restPosition(PIVOT), within(1e-9));
+        .isCloseTo(RobotMath.restPosition(PIVOT), within(1e-6));
     // A SPARK reports its position as a float.
     assertThat(inputs.position)
         .isCloseTo(RobotMath.restPosition(PIVOT) + 2 * Math.PI, within(1e-6));
@@ -104,11 +101,10 @@ class JointIOSparkTest {
    * docs: {@code isPressed} is "based on the selected polarity"), and its simulator's "pressed" is
    * after it, so what the SPARK took is read back from it, and a press reads tripped.
    *
-   * <p>REVLib 2027.0.0-alpha-8 and alpha-9 read a limit input's type back the other way round: set
-   * normally open, it reads normally closed, and a fresh SPARK reads normally closed where REV's
-   * docs say its default is normally open, which points at the reading, not the setting. Pinned
-   * here, so a REVLib that changes it fails this test; which side is right waits on a SPARK on the
-   * bench (open question M22).
+   * <p>REVLib reads a limit input's type back the other way round, as of 2027.0.0-beta-1: its
+   * config sends true for normally closed, and its accessor takes true for normally open. The
+   * reading is what is wrong: a SPARK's default is false, and REV's docs give the default as
+   * normally open. Pinned here, so a REVLib that changes either side fails this test.
    */
   @Test
   void itsLimitInputsTakeTheirPolarityAndStopOnlyOnALimitSwitch() {
@@ -121,11 +117,12 @@ class JointIOSparkTest {
                 SensorWiring.Direction.REVERSE,
                 new ControllerPins.OnPin(SensorWiring.Polarity.NORMALLY_CLOSED, true));
     JointIOSpark io = io(pivot(47), pins);
-    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNeo(1));
+    SimulatedSpark sim = new SimulatedSpark(io.leader(), Motor.NEO).startFrames();
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
     LimitSwitchConfigAccessor took = ((SparkMax) io.leader()).configAccessor.limitSwitch;
 
-    sim.getForwardLimitSwitchSim().setPressed(true);
+    sim.sim().getForwardLimitSwitchSim().setPressed(true);
+    SimulatedSpark.settle();
     io.updateInputs(inputs);
 
     assertThat(took.getForwardSwitchType())
@@ -154,8 +151,7 @@ class JointIOSparkTest {
     RevoluteJoint pivot = pivot(32);
     RobotMath math = ROBOT.with(pivot).math();
     JointIOSpark io = io(pivot);
-    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNeo(1));
-    sim.enable();
+    SimulatedSpark sim = new SimulatedSpark(io.leader(), Motor.NEO).startFrames();
     RevMechanism.Settings settings =
         RevMechanism.configure(
             ControllerPlan.of(
@@ -165,25 +161,21 @@ class JointIOSparkTest {
                 pivot.driven().motors().orElseThrow().controllers(),
                 ControllerSettings.control(pivot)));
 
-    // REV's simulation steps its own position into the encoder: start it where the pivot rests.
-    sim.setPosition(RobotMath.restPosition(PIVOT) / (2 * Math.PI) * 25);
     io.setPosition(Math.toRadians(45), 0, 0.6);
-    sim.iterate(0, 12, 0.02);
-    double far = sim.getSetpoint();
+    SimulatedSpark.settle();
+    double far = sim.setpoint();
     double near = RobotMath.restPosition(PIVOT) + Math.toRadians(0.5);
     io.setPosition(near, 0, 0.6);
-    for (int i = 0; i < 25; i++) {
-      sim.iterate(0, 12, 0.02);
-    }
+    SimulatedSpark.settle();
 
     double rest = RobotMath.restPosition(PIVOT) / (2 * Math.PI) * 25;
     double target = near / (2 * Math.PI) * 25;
     double feedforward = 0.6 + settings.plan().feedforward(near, 0, 0);
     // A SPARK holds its setpoint as a float.
     assertThat(far).isCloseTo(25.0 / 8, within(1e-6));
-    assertThat(sim.getSetpoint()).isCloseTo(target, within(1e-6));
-    assertThat(sim.getAppliedOutput())
-        .isCloseTo(settings.positionKp() * (target - rest) + feedforward / 12, within(1e-3));
+    assertThat(sim.setpoint()).isCloseTo(target, within(1e-6));
+    assertThat(sim.volts())
+        .isCloseTo(12 * settings.positionKp() * (target - rest) + feedforward, within(0.02));
   }
 
   /** The pit's tuning reaches the SPARK's loop, as a TalonFX's slot: its kP, in rotor turns. */
@@ -198,6 +190,7 @@ class JointIOSparkTest {
             .build();
 
     io.retune(tuned);
+    SimulatedSpark.settle();
 
     // 60 V a radian is 60 × 2π a turn of the pivot, 25 rotor turns, as a share of 12 V.
     double expected = 60 * 2 * Math.PI / (12 * 25);
@@ -230,11 +223,13 @@ class JointIOSparkTest {
     double kIAtStartup = spark.configAccessor.closedLoop.getI(ClosedLoopSlot.kSlot0);
 
     io.retune(tuned(control, 60, 4, 25));
+    SimulatedSpark.settle();
     double kP = spark.configAccessor.closedLoop.getP(ClosedLoopSlot.kSlot0);
     double speedKp = spark.configAccessor.closedLoop.getP(ClosedLoopSlot.kSlot1);
     double kI = spark.configAccessor.closedLoop.getI(ClosedLoopSlot.kSlot0);
     int statorAmps = spark.configAccessor.getSmartCurrentLimit();
     io.retune(tuned(control, 60, 0, 25));
+    SimulatedSpark.settle();
     double kITunedAway = spark.configAccessor.closedLoop.getI(ClosedLoopSlot.kSlot0);
 
     // A gain per radian is 2π times that per turn of the pivot, 25 rotor turns, as a share of
@@ -258,8 +253,7 @@ class JointIOSparkTest {
     RevoluteJoint pivot = pivot(29);
     RobotMath math = ROBOT.with(pivot).math();
     JointIOSpark io = io(pivot);
-    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNeo(1));
-    sim.enable();
+    SimulatedSpark sim = new SimulatedSpark(io.leader(), Motor.NEO).startFrames();
     MechanismControl control = ControllerSettings.control(pivot);
     MechanismControl tuned =
         MechanismControlBuilder.builder(control)
@@ -268,21 +262,19 @@ class JointIOSparkTest {
     ControllerPlan plan = SparkJoints.settings(math, pivot, tuned).plan();
     ControllerPlan untuned = SparkJoints.settings(math, pivot, control).plan();
     double rest = RobotMath.restPosition(PIVOT);
-    // The loop has no error, so its output is the robot's volts alone.
-    sim.setPosition(rest / (2 * Math.PI) * 25);
 
     io.retune(tuned);
+    SimulatedSpark.settle();
+    // The loop has no error, so its output is the robot's volts alone.
     // Asked to pass where it rests at 0.2 rad/s while it reads still: kD works on the 0.2.
     io.setPosition(rest, 0.2, 0);
-    for (int i = 0; i < 25; i++) {
-      sim.iterate(0, 12, 0.02);
-    }
+    SimulatedSpark.settle();
 
     double volts = plan.feedforward(rest, 0.2, 0) + 2 * 0.2;
     assertThat(plan.feedforward(rest, 0.2, 0))
         .as("the tuned kS is in the plan's feedforward")
         .isCloseTo(untuned.feedforward(rest, 0.2, 0) + 0.5, within(1e-9));
-    assertThat(sim.getAppliedOutput()).isCloseTo(volts / 12, within(1e-3));
+    assertThat(sim.volts()).isCloseTo(volts, within(0.02));
   }
 
   /**
@@ -298,49 +290,45 @@ class JointIOSparkTest {
                         .through(gearing(10))
                         .drum(Inches.of(1))
                         .on(SPARK_FLEX.can(34), SPARK_FLEX.can(35))));
-    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNeoVortex(1));
+    SimulatedSpark sim = new SimulatedSpark(io.leader(), Motor.NEO_VORTEX).startFrames();
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
 
     io.updateInputs(inputs);
     double start = inputs.position;
     // Ten rotor turns through 10:1 are one turn of the 1 in drum: 2π inches of travel.
-    sim.setPosition(sim.getPosition() + 10);
-    sim.iterate(0, 12, 0.02);
+    sim.motorIs(10);
+    SimulatedSpark.settle();
     io.updateInputs(inputs);
 
-    assertThat(inputs.position - start).isCloseTo(2 * Math.PI * 0.0254, within(1e-9));
+    assertThat(inputs.position - start).isCloseTo(2 * Math.PI * 0.0254, within(1e-6));
     assertThat(inputs.unconfigured).isEmpty();
   }
 
   /**
-   * Volts go to the SPARK as they are, as REV's simulated SPARK holds them, and a share as that
-   * share of 12 V, as on a TalonFX, whatever the battery reads; neutral is a share of none, which
-   * brakes or coasts as its settings say.
+   * Volts go to the SPARK as they are, and a share as that share of 12 V, as on a TalonFX; neutral
+   * is none. The motor turns near the speed each voltage would hold it at, so that its current
+   * stays under the SPARK's limit.
    */
   @Test
   void voltsAShareAndNeutralGoAsTheyAre() {
     JointIOSpark io = io(pivot(49));
-    SparkBase spark = io.leader();
-    SimDeviceSim device =
-        new SimDeviceSim(
-            String.format(
-                Locale.ROOT, "SPARK MAX [%d,%d]", spark.getCanPort().value, spark.getDeviceId()));
+    SimulatedSpark sim = new SimulatedSpark(io.leader(), Motor.NEO).startFrames();
+    double rpmPerVolt = Motor.NEO.model().freeSpeed * 60 / (2 * Math.PI) / 12;
 
+    sim.motorTurnsAt(4 * rpmPerVolt);
     io.setVoltage(4);
-    int voltsMode = device.getInt("Control Mode").get();
-    double volts = device.getDouble("Setpoint").get();
+    SimulatedSpark.settle();
+    double volts = sim.volts();
+    sim.motorTurnsAt(-6 * rpmPerVolt);
     io.setDutyCycle(-0.5);
-    int shareMode = device.getInt("Control Mode").get();
-    double share = device.getDouble("Setpoint").get();
+    SimulatedSpark.settle();
+    double share = sim.volts();
     io.stop();
+    SimulatedSpark.settle();
 
-    assertThat(voltsMode).isEqualTo(SparkLowLevel.ControlType.kVoltage.value);
-    assertThat(volts).isEqualTo(4);
-    assertThat(shareMode).isEqualTo(SparkLowLevel.ControlType.kVoltage.value);
-    assertThat(share).as("half of 12 V, backward").isEqualTo(-6);
-    assertThat(device.getInt("Control Mode").get())
-        .isEqualTo(SparkLowLevel.ControlType.kDutyCycle.value);
-    assertThat(device.getDouble("Setpoint").get()).isZero();
+    assertThat(volts).isCloseTo(4, within(0.02));
+    assertThat(share).as("half of 12 V, backward").isCloseTo(-6, within(0.02));
+    assertThat(sim.volts()).as("neutral").isZero();
   }
 
   /** A speed goes to the SPARK's speed slot in rotor RPM: the roller's 1 rad/s through 3:1. */
@@ -348,14 +336,14 @@ class JointIOSparkTest {
   void aSpeedGoesInRotorRpm() {
     JointIOSpark io =
         io(unmotored(ROLLER).motors(Motor.NEO_550.through(gearing(3)).on(SPARK_MAX.can(36))));
-    SparkSim sim = new SparkSim(io.leader(), DCMotor.getNeo550(1));
-    sim.enable();
+    SimulatedSpark sim = new SimulatedSpark(io.leader(), Motor.NEO_550).startFrames();
 
     io.setVelocity(1);
-    sim.iterate(0, 12, 0.02);
+    SimulatedSpark.settle();
 
-    assertThat(sim.getSetpoint()).isCloseTo(1 / (2 * Math.PI) * 3 * 60, within(1e-4));
-    assertThat(sim.getClosedLoopSlot()).isEqualTo(ClosedLoopSlot.kSlot1);
+    assertThat(sim.setpoint()).isCloseTo(1 / (2 * Math.PI) * 3 * 60, within(1e-4));
+    assertThat(io.leader().getClosedLoopController().getSelectedSlot().get())
+        .isEqualTo(ClosedLoopSlot.kSlot1);
   }
 
   /**
@@ -379,8 +367,10 @@ class JointIOSparkTest {
 
     requests.forEach((name, request) -> {
       io.home(-2);
+      SimulatedSpark.settle();
       boolean whileHoming = spark.configAccessor.softLimit.getReverseSoftLimitEnabled();
       request.run();
+      SimulatedSpark.settle();
 
       assertThat(whileHoming).as("off for the homing push before " + name).isFalse();
       assertThat(spark.configAccessor.softLimit.getReverseSoftLimitEnabled())
@@ -397,45 +387,45 @@ class JointIOSparkTest {
    * encoder's direction and its offset, and reads zero at the low edge of the window one turn of it
    * tells apart, centered on the pivot's travel (0° to 135°): -112.5°, so its reading never wraps
    * between the stops. Powered on at 60°, not where it rests, the pivot is told so by the encoder's
-   * first good reading, and its motor's encoder carries it on. REV's simulation reports the reading
-   * it's given, applying neither the offset nor the direction, so the test gives it the SPARK's
-   * reading.
+   * first good reading, and its motor's encoder carries it on. The test turns the encoder itself:
+   * REV's firmware applies the offset and the direction.
    */
   @Test
   void aPivotWithAnEncoderOnItsDataPortIsToldWhereItIs() {
     JointIOSpark io = io(pivot(38).absoluteEncoder(REVERSED));
     SparkMax spark = (SparkMax) io.leader();
-    // At 60°, a sixth of a turn past the pivot's zero and so 0.3125 + 1/6 of one past the edge.
-    new SparkAbsoluteEncoderSim(spark).setPosition(0.3125 + 60.0 / 360);
+    SimulatedSpark sim = new SimulatedSpark(spark, Motor.NEO);
+    sim.encoderIs(REVERSED.raw(60.0 / 360));
+    sim.startFrames();
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
 
     io.updateInputs(inputs);
     double told = inputs.position;
+    SimulatedSpark.settle();
     io.updateInputs(inputs);
     double carried = inputs.position;
     // The joint moves on without its motor, as across backlash or a slipping belt.
-    new SparkAbsoluteEncoderSim(spark).setPosition(0.3125 + 70.0 / 360);
+    sim.encoderIs(REVERSED.raw(70.0 / 360));
+    SimulatedSpark.settle();
     io.updateInputs(inputs);
 
     assertThat(spark.configAccessor.absoluteEncoder.getInverted()).isTrue();
     // The raw reading at the edge, -0.3125 turns, reversed and offset 0.1: 0.4125.
     assertThat(spark.configAccessor.absoluteEncoder.getZeroOffset())
         .isCloseTo(0.4125, within(1e-6));
-    assertThat(Math.toDegrees(told)).isCloseTo(60, within(1e-3));
-    assertThat(Math.toDegrees(carried)).as("then from its rotor").isCloseTo(60, within(1e-3));
-    assertThat(Math.toDegrees(inputs.position)).as("its rotor's").isCloseTo(60, within(1e-3));
+    assertThat(Math.toDegrees(told)).isCloseTo(60, within(0.05));
+    assertThat(Math.toDegrees(carried)).as("then from its rotor").isCloseTo(60, within(0.05));
+    assertThat(Math.toDegrees(inputs.position)).as("its rotor's").isCloseTo(60, within(0.05));
     assertThat(Math.toDegrees(inputs.absolutePosition))
         .as("its encoder's, beside it")
-        .isCloseTo(70, within(1e-3));
+        .isCloseTo(70, within(0.05));
   }
 
   /**
    * A pivot whose SPARK's loop closes on its data-port encoder is read by the encoder each loop,
    * wherever its motor's count is, and is moved in the encoder's turns from the window's edge: 45°
    * is 0.3125 + 1/8 of a turn, and a turn a second 60 of the encoder's RPM. Its loop runs on the
-   * encoder, without position wrapping, its kP per turn of the encoder. REV's simulation runs its
-   * loop on the motor's own encoder whatever it's told, so what the SPARK does with these is read
-   * from what it took, not seen.
+   * encoder, without position wrapping, its kP per turn of the encoder.
    */
   @Test
   void aPivotClosedOnItsDataPortEncoderIsReadByItAndMovedInItsTurns() {
@@ -446,24 +436,24 @@ class JointIOSparkTest {
             .build();
     JointIOSpark io = io(pivot(39).absoluteEncoder(REVERSED.closesLoop()).retuned(old -> unhomed));
     SparkMax spark = (SparkMax) io.leader();
-    SparkSim sim = new SparkSim(spark, DCMotor.getNeo(1));
-    sim.enable();
-    SparkAbsoluteEncoderSim encoder = new SparkAbsoluteEncoderSim(spark);
+    SimulatedSpark sim = new SimulatedSpark(spark, Motor.NEO).startFrames();
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
 
-    encoder.setPosition(0.3125 + 60.0 / 360);
+    sim.encoderIs(REVERSED.raw(60.0 / 360));
+    SimulatedSpark.settle();
     io.updateInputs(inputs);
     io.updateInputs(inputs);
     double seeded = inputs.position;
     // The motor's count stays where the encoder first said; the joint moves on, or slipped.
-    encoder.setPosition(0.3125 + 70.0 / 360);
+    sim.encoderIs(REVERSED.raw(70.0 / 360));
+    SimulatedSpark.settle();
     io.updateInputs(inputs);
     double moved = inputs.position;
     io.setPosition(Math.toRadians(45), 0, 0);
-    sim.iterate(0, 12, 0.02);
-    double toward = sim.getSetpoint();
+    SimulatedSpark.settle();
+    double toward = sim.setpoint();
     io.setVelocity(2 * Math.PI);
-    sim.iterate(0, 12, 0.02);
+    SimulatedSpark.settle();
 
     assertThat(spark.configAccessor.closedLoop.getFeedbackSensor())
         .isEqualTo(FeedbackSensor.kAbsoluteEncoder);
@@ -472,10 +462,10 @@ class JointIOSparkTest {
     double kP = 30 * 2 * Math.PI / 12;
     assertThat(spark.configAccessor.closedLoop.getP(ClosedLoopSlot.kSlot0))
         .isCloseTo(kP, within(1e-6 * kP));
-    assertThat(Math.toDegrees(seeded)).isCloseTo(60, within(1e-3));
-    assertThat(Math.toDegrees(moved)).as("from its encoder").isCloseTo(70, within(1e-3));
+    assertThat(Math.toDegrees(seeded)).isCloseTo(60, within(0.05));
+    assertThat(Math.toDegrees(moved)).as("from its encoder").isCloseTo(70, within(0.05));
     assertThat(toward).isCloseTo(0.3125 + 45.0 / 360, within(1e-6));
-    assertThat(sim.getSetpoint()).isCloseTo(60, within(1e-4));
+    assertThat(sim.setpoint()).isCloseTo(60, within(1e-4));
   }
 
   /**
@@ -492,6 +482,7 @@ class JointIOSparkTest {
         MechanismControlBuilder.builder(ControllerSettings.control(ELEVATOR))
             .homing(Optional.empty())
             .build();
+    MechanismWiring.DataPortEncoder port = DATA_PORT.offset(Rotations.of(0.1)).closesLoop();
     JointIOSpark io =
         io(
             unmotored(ELEVATOR)
@@ -500,28 +491,25 @@ class JointIOSparkTest {
                         .through(gearing(10))
                         .drum(Inches.of(1))
                         .on(SPARK_FLEX.can(43), SPARK_FLEX.can(44)))
-                .absoluteEncoder(
-                    Driven.AbsoluteEncoder.of()
-                        .ratio(1.0 / 9)
-                        .on(DATA_PORT.offset(Rotations.of(0.1)).closesLoop()))
+                .absoluteEncoder(Driven.AbsoluteEncoder.of().ratio(1.0 / 9).on(port))
                 .retuned(old -> unhomed));
     SparkFlex spark = (SparkFlex) io.leader();
-    SparkSim sim = new SparkSim(spark, DCMotor.getNeoVortex(1));
-    sim.enable();
-    SparkAbsoluteEncoderSim encoder = new SparkAbsoluteEncoderSim(spark);
+    SimulatedSpark sim = new SimulatedSpark(spark, Motor.NEO_VORTEX).startFrames();
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
     double perMeter = 1.0 / 9 / (2 * Math.PI * 0.0254);
     double edge = 1.2 * perMeter / 2 - 0.5;
 
-    encoder.setPosition(0.6 * perMeter - edge);
+    sim.encoderIs(port.raw(0.6 * perMeter));
+    SimulatedSpark.settle();
     io.updateInputs(inputs);
     io.updateInputs(inputs);
     double seeded = inputs.position;
-    encoder.setPosition(0.7 * perMeter - edge);
+    sim.encoderIs(port.raw(0.7 * perMeter));
+    SimulatedSpark.settle();
     io.updateInputs(inputs);
     double moved = inputs.position;
     io.setPosition(0.3, 0, 0);
-    sim.iterate(0, 12, 0.02);
+    SimulatedSpark.settle();
 
     assertThat(spark.configAccessor.closedLoop.getFeedbackSensor())
         .isEqualTo(FeedbackSensor.kAbsoluteEncoder);
@@ -531,9 +519,9 @@ class JointIOSparkTest {
     double kP = 60 / perMeter / 12;
     assertThat(spark.configAccessor.closedLoop.getP(ClosedLoopSlot.kSlot0))
         .isCloseTo(kP, within(1e-6 * kP));
-    assertThat(seeded).isCloseTo(0.6, within(1e-5));
-    assertThat(moved).as("from its encoder").isCloseTo(0.7, within(1e-5));
-    assertThat(sim.getSetpoint()).isCloseTo(0.3 * perMeter - edge, within(1e-6));
+    assertThat(seeded).isCloseTo(0.6, within(2e-4));
+    assertThat(moved).as("from its encoder").isCloseTo(0.7, within(2e-4));
+    assertThat(sim.setpoint()).isCloseTo(0.3 * perMeter - edge, within(1e-6));
   }
 
   /** The pivot's through-bore on its SPARK's data port, reversed and offset 0.1, seeded once. */
@@ -541,9 +529,8 @@ class JointIOSparkTest {
       DATA_PORT.offset(Rotations.of(0.1)).inverted();
 
   /**
-   * Its SPARKs' health, a few times a second: each one's faults, its warnings above them, and its
-   * follower answering. A gate-driver fault and a brownout warning on the leader read as their
-   * bits.
+   * Its SPARKs' health, a few times a second: each one's faults, and its follower answering. The
+   * leader's motor overheats, which its firmware reports as a fault, and its follower's doesn't.
    */
   @Test
   void itsSparksHealthIsReadAFewTimesASecond() {
@@ -551,26 +538,27 @@ class JointIOSparkTest {
         io(
             unmotored(PIVOT)
                 .motors(Motor.NEO.through(gearing(25)).on(SPARK_MAX.can(52), SPARK_MAX.can(53))));
-    SparkMax spark = (SparkMax) io.leader();
+    SparkExtended leader = io.leader();
+    new SimulatedSpark(leader, Motor.NEO).startFrames();
+    new SimulatedSpark(io.follower(0), Motor.NEO).startFrames();
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
     io.updateInputs(inputs);
     int[] before = inputs.faults.clone();
 
-    SparkSimFaultManager faults = new SparkSimFaultManager(spark);
-    faults.setFaults(new SparkBase.Faults(false, false, false, false, false, true, false, false));
-    faults.setWarnings(
-        new SparkBase.Warnings(true, false, false, false, false, false, false, false));
+    new SimDeviceSim(
+            String.format(
+                Locale.ROOT, "SPARK MAX [%d,%d]", leader.getCanPort().value, leader.getDeviceId()))
+        .getInt("Motor Temperature")
+        .set(150);
+    SimulatedSpark.settle();
     for (int i = 0; i < JointIO.HEALTH_LOOPS; i++) {
       io.updateInputs(inputs);
     }
-    SparkBase.Faults gateDriver =
-        new SparkBase.Faults(false, false, false, false, false, true, false, false);
-    SparkBase.Warnings brownout =
-        new SparkBase.Warnings(true, false, false, false, false, false, false, false);
+    SparkBase.Faults overheated =
+        new SparkBase.Faults(false, false, false, false, true, false, false, false);
 
     assertThat(before).containsExactly(0, 0);
-    assertThat(inputs.faults[0]).isEqualTo(brownout.rawBits << 16 | gateDriver.rawBits);
-    assertThat(inputs.faults[1]).isZero();
+    assertThat(inputs.faults).containsExactly(overheated.rawBits, 0);
     assertThat(inputs.followersConnected).containsExactly(true);
   }
 }

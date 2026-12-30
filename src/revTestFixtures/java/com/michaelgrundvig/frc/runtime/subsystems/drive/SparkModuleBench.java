@@ -5,6 +5,8 @@ import static org.wpilib.units.Units.Rotations;
 
 import com.michaelgrundvig.frc.runtime.ExampleRobot;
 import com.michaelgrundvig.frc.runtime.RobotSim;
+import com.michaelgrundvig.frc.runtime.lib.rev.SimulatedSpark;
+import com.michaelgrundvig.frc.runtime.lib.rev.StandInRevCalls;
 import com.michaelgrundvig.frc.runtime.lib.timing.RobotLoop;
 import com.michaelgrundvig.frc.world.robot.CanBus;
 import com.michaelgrundvig.frc.world.robot.Drivetrain;
@@ -14,8 +16,6 @@ import com.michaelgrundvig.frc.world.robot.MechanismWiring;
 import com.michaelgrundvig.frc.world.robot.Motor;
 import com.michaelgrundvig.frc.world.robot.SwerveWiring;
 import com.michaelgrundvig.frc.world.robot.SwerveWiringModuleWiringBuilder;
-import com.revrobotics.spark.SparkBase;
-import com.revrobotics.spark.SparkSim;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.wpilib.hardware.bus.CANPort;
@@ -23,15 +23,14 @@ import org.wpilib.hardware.bus.CANPort;
 /**
  * The module conformance suite's bench for the REV module ({@link ModuleIOSpark}), against REV's
  * own simulated SPARKs: a SPARK Flex driving through a NEO Vortex and a SPARK MAX steering a NEO
- * 550, its absolute encoder on the steering SPARK's data port. As on the joints' REV bench, the
- * simulation runs when it is told to, every power-on is on SPARKs at CAN IDs not yet used, and the
- * steering SPARK's one simulated position is what its encoder reads.
+ * 550, its absolute encoder on the steering SPARK's data port. As on the joints' REV bench, every
+ * power-on is on SPARKs at CAN IDs not yet used, closed again when the suite is done with them.
  */
 public final class SparkModuleBench implements ModuleBench {
-  /** The battery, in volts. */
-  private static final double BATTERY_VOLTS = 12;
-
   private static final double SECONDS_PER_MINUTE = 60;
+
+  /** Loops enough for a SPARK's measure of its motor's speed to settle. */
+  private static final int RUN_UP_LOOPS = 20;
 
   /** The first CAN ID not yet used on the bench's port, for the life of the JVM. */
   private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
@@ -62,6 +61,9 @@ public final class SparkModuleBench implements ModuleBench {
 
   @Override
   public Optional<String> lacks(Ability ability) {
+    if (ability == Ability.SHOW_CURRENT_EITHER_WAY) {
+      return Optional.of("REV's simulated SPARK shows no current while its output is backward");
+    }
     return Optional.empty();
   }
 
@@ -72,16 +74,14 @@ public final class SparkModuleBench implements ModuleBench {
 
   /** One REV module, powered on. */
   private static final class SparkRig implements Rig {
+    private final StandInRevCalls rev = new StandInRevCalls();
     private final ModuleIOSpark io;
-    private final SparkSim drive;
-    private final SparkSim steer;
+    private final SimulatedSpark drive;
+    private final SimulatedSpark steer;
     private final double driveGearing = MODULE.driveGearing().ratio();
     private double wheelRotations;
     private double wheelRotationsPerSecond;
     private double moduleRotations;
-
-    /** Where the wheel was, in rotations, when the drive SPARK last started counting from zero. */
-    private double countsFromRotations;
 
     SparkRig(DrivetrainControl.SwerveGains gains, DrivetrainControl.Limits limits, int firstId) {
       RobotSim.setEnabled(true);
@@ -99,11 +99,13 @@ public final class SparkModuleBench implements ModuleBench {
               MechanismWiring.Controller.SPARK_FLEX,
               MechanismWiring.Controller.SPARK_MAX,
               MODULE,
-              new ModuleStartup(5, Runnable::run));
+              new ModuleStartup(5, Runnable::run),
+              rev);
       io.configure(gains, limits);
-      drive = new SparkSim(io.drive(), MODULE.driveMotor().model());
-      steer = new SparkSim(io.steer(), MODULE.steerMotor().model());
-      step();
+      drive = new SimulatedSpark(io.drive(), MODULE.driveMotor());
+      steer = new SimulatedSpark(io.steer(), MODULE.steerMotor());
+      drive.startFrames();
+      steer.startFrames();
     }
 
     @Override
@@ -111,27 +113,22 @@ public final class SparkModuleBench implements ModuleBench {
       return io;
     }
 
-    /**
-     * Runs both simulated SPARKs for a loop, the wheel ending it where the suite has it. The
-     * steering SPARK's simulated position is its encoder's reading, a share of a turn from 0 to 1.
-     */
+    /** Runs both simulated SPARKs for a loop, the wheel ending it where the suite has it. */
     @Override
     public void step() {
+      wheelRotations += wheelRotationsPerSecond * RobotLoop.PERIOD_SECONDS;
       double rpm = wheelRotationsPerSecond * driveGearing * SECONDS_PER_MINUTE;
-      double turnsThisLoop = rpm / SECONDS_PER_MINUTE * RobotLoop.PERIOD_SECONDS;
-      drive.setPosition((wheelRotations - countsFromRotations) * driveGearing - turnsThisLoop);
-      drive.iterate(rpm, BATTERY_VOLTS, RobotLoop.PERIOD_SECONDS);
-      double encoderReads = moduleRotations - Math.floor(moduleRotations);
-      steer.setPosition(encoderReads);
-      steer.getAbsoluteEncoderSim().setPosition(encoderReads);
-      steer.iterate(0, BATTERY_VOLTS, RobotLoop.PERIOD_SECONDS);
+      drive.motorEndsTheLoopAt(wheelRotations * driveGearing, rpm);
+      steer.encoderIs(moduleRotations);
       RobotSim.stepClock();
     }
 
+    /** The SPARK measures speed from the turns it sees, so the wheel runs up to there and on. */
     @Override
     public void wheelIs(double radians, double radiansPerSecond) {
-      wheelRotations = radians / (2 * Math.PI);
       wheelRotationsPerSecond = radiansPerSecond / (2 * Math.PI);
+      double runUp = wheelRotationsPerSecond * RUN_UP_LOOPS * RobotLoop.PERIOD_SECONDS;
+      wheelRotations = radians / (2 * Math.PI) - runUp;
     }
 
     @Override
@@ -140,32 +137,30 @@ public final class SparkModuleBench implements ModuleBench {
     }
 
     /**
-     * Raises the drive SPARK's "has reset" warning, as REV's simulation can, and has its motor
-     * count from zero where the wheel is now. REV's simulation keeps a SPARK's settings through it.
+     * Has the drive SPARK say it restarted, and count its motor from zero where the wheel is now.
+     * The bench leaves its settings as they were, where a real restart loses the session's tuning.
      */
     @Override
     public void restartTheDrive() {
-      countsFromRotations = wheelRotations;
-      drive
-          .getFaultManager()
-          .setStickyWarnings(
-              new SparkBase.Warnings(false, false, false, false, false, false, true, false));
+      io.drive().getEncoder().setPosition(0);
+      rev.raiseHasReset(io.drive());
     }
 
     @Override
     public double driveVolts() {
-      return drive.getAppliedOutput() * drive.getBusVoltage();
+      return drive.volts();
     }
 
     @Override
     public double steerVolts() {
-      return steer.getAppliedOutput() * steer.getBusVoltage();
+      return steer.volts();
     }
 
-    /** Leaves both SPARKs stopped. They stay open: REV's simulation cannot open one twice. */
     @Override
     public void close() {
       io.stop();
+      io.drive().close();
+      io.steer().close();
     }
   }
 }

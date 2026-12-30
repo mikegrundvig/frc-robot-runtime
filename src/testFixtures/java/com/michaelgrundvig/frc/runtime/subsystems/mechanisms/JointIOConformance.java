@@ -16,6 +16,7 @@ import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.Radians;
 
 import com.michaelgrundvig.frc.runtime.RobotSim;
+import com.michaelgrundvig.frc.runtime.lib.timing.RobotLoop;
 import com.michaelgrundvig.frc.runtime.subsystems.mechanisms.JointBench.Ability;
 import com.michaelgrundvig.frc.world.robot.ControllerPins;
 import com.michaelgrundvig.frc.world.robot.ControllerPlan;
@@ -552,7 +553,13 @@ public abstract class JointIOConformance {
               row.joint(),
               row.position(),
               row.velocity());
-      eventually("J1: " + moving, () -> reads(row.position()) && moves(row.velocity()));
+      // A frame can be a loop old, and the joint is moving.
+      double loopsTravel = Math.abs(row.velocity()) * RobotLoop.PERIOD_SECONDS;
+      eventually(
+          "J1: " + moving,
+          () ->
+              Math.abs(inputs.position - row.position()) <= near() + loopsTravel
+                  && moves(row.velocity()));
 
       rig().jointIs(row.position());
       io.setVoltage(Math.signum(row.velocity()) * 2);
@@ -589,7 +596,9 @@ public abstract class JointIOConformance {
       assertThat(inputs.appliedVolts)
           .as("J21: %s", row.what())
           .isCloseTo(row.volts(), within(VOLTS));
-      assertThat(inputs.statorCurrentAmps).as("J22: stalled, %s", row.what()).isGreaterThan(1);
+      if (row.volts() > 0 || can(Ability.SHOW_CURRENT_EITHER_WAY)) {
+        assertThat(inputs.statorCurrentAmps).as("J22: stalled, %s", row.what()).isGreaterThan(1);
+      }
       assertThat(inputs.supplyCurrentAmps).as("J23: stalled, %s", row.what()).isNotNegative();
     }
     asking().noMore();
@@ -604,6 +613,7 @@ public abstract class JointIOConformance {
    */
   @Test
   void j22j23_currentsAreNeverNegativeWhileTheMotorSendsCurrentBack() {
+    needs(Ability.SHOW_CURRENT_EITHER_WAY);
     JointIO io = powerOn(pivot());
     rig().jointMoves(0.8, 12);
     io.setVoltage(3);
@@ -967,6 +977,9 @@ public abstract class JointIOConformance {
     // 20 V a radian-second on an error of 0.03 rad.
     double rate = integralsRate(positionLaw(tunedPlan, here + 0.03, 0, 0), 0.03);
     io.retune(tuned);
+    // A SPARK keeps what its integral has added until it is next stopped.
+    io.stop();
+    loops(STEADY_LOOPS);
     io.setPosition(here + 0.03, 0, 0);
     loops(STEADY_LOOPS);
     double rateTunedAway = integralsRate(positionLaw(tunedPlan, here + 0.03, 0, 0), 0.03);

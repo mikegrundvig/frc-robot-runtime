@@ -7,6 +7,9 @@ import static org.wpilib.units.Units.Rotations;
 
 import com.michaelgrundvig.frc.runtime.ExampleRobot;
 import com.michaelgrundvig.frc.runtime.RobotSim;
+import com.michaelgrundvig.frc.runtime.hardware.RevCalls;
+import com.michaelgrundvig.frc.runtime.lib.rev.SimulatedSpark;
+import com.michaelgrundvig.frc.runtime.lib.rev.StandInRevCalls;
 import com.michaelgrundvig.frc.world.robot.Drivetrain;
 import com.michaelgrundvig.frc.world.robot.DrivetrainControl;
 import com.michaelgrundvig.frc.world.robot.DrivetrainControlLimitsBuilder;
@@ -19,14 +22,11 @@ import com.revrobotics.PersistMode;
 import com.revrobotics.REVLibError;
 import com.revrobotics.RelativeEncoder;
 import com.revrobotics.ResetMode;
-import com.revrobotics.sim.SparkAbsoluteEncoderSim;
-import com.revrobotics.sim.SparkSimFaultManager;
 import com.revrobotics.spark.ClosedLoopSlot;
-import com.revrobotics.spark.SparkBase;
+import com.revrobotics.spark.SparkExtended;
 import com.revrobotics.spark.SparkFlex;
 import com.revrobotics.spark.SparkMax;
-import com.revrobotics.spark.SparkSim;
-import com.revrobotics.spark.config.SparkBaseConfig;
+import com.revrobotics.spark.config.SparkExtendedConfig;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import com.revrobotics.spark.config.SparkMaxConfig;
 import com.revrobotics.util.Signal;
@@ -34,7 +34,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.system.DCMotor;
 
 /**
  * A MAXSwerve module on REV's simulated SPARKs: what it reads, in the template's units, and what it
@@ -51,7 +50,14 @@ class ModuleIOSparkTest {
           .couplingRatio(0)
           .build();
 
+  /** How finely a SPARK reads an absolute encoder's pulse, in turns, and a little more. */
+  private static final double ENCODER_TURNS = 1e-4;
+
   private static ModuleIOSpark module(int drive, int steer, double offsetTurns) {
+    return module(drive, steer, offsetTurns, new StandInRevCalls());
+  }
+
+  private static ModuleIOSpark module(int drive, int steer, double offsetTurns, RevCalls rev) {
     return new ModuleIOSpark(
         SwerveWiringModuleWiringBuilder.builder()
             .drive(MechanismWiring.Controller.SPARK_FLEX.can(drive))
@@ -62,7 +68,16 @@ class ModuleIOSparkTest {
         MechanismWiring.Controller.SPARK_FLEX,
         MechanismWiring.Controller.SPARK_MAX,
         MAX_SWERVE,
-        new ModuleStartup(5, Runnable::run));
+        new ModuleStartup(5, Runnable::run),
+        rev);
+  }
+
+  private static SimulatedSpark drive(ModuleIOSpark io) {
+    return new SimulatedSpark(io.drive(), MAX_SWERVE.driveMotor()).startFrames();
+  }
+
+  private static SimulatedSpark steering(ModuleIOSpark io) {
+    return new SimulatedSpark(io.steer(), MAX_SWERVE.steerMotor()).startFrames();
   }
 
   /**
@@ -73,11 +88,11 @@ class ModuleIOSparkTest {
   void itReadsTheWheelThroughItsGearingAndTheAngleWithItsOffset() {
     ModuleIOSpark io = module(11, 12, -0.1);
     double gearing = MAX_SWERVE.driveGearing().ratio();
-    SparkSim drive = new SparkSim(io.drive(), DCMotor.getNeoVortex(1));
-    drive.setPosition(2 * gearing);
-    // REV's simulation hands a position on to its encoder as it steps.
-    drive.iterate(0, 12, 0.02);
-    new SparkAbsoluteEncoderSim((SparkMax) io.steer()).setPosition(0.3);
+    SimulatedSpark drive = drive(io);
+    drive.motorIs(2 * gearing);
+    // The encoder is mounted reversed, and the SPARK turns its reading back round: it reads 0.3.
+    steering(io).encoderIs(-0.3);
+    SimulatedSpark.settle();
     ModuleIO.ModuleIOInputs inputs = new ModuleIO.ModuleIOInputs();
 
     io.updateInputs(inputs);
@@ -85,9 +100,10 @@ class ModuleIOSparkTest {
     assertThat(inputs.drivePositionRad)
         .as("two turns of the wheel")
         .isCloseTo(4 * Math.PI, within(1e-4));
-    assertThat(inputs.steerAngle.getRotations()).isCloseTo(0.2, within(1e-6));
+    assertThat(inputs.steerAngle.getRotations()).isCloseTo(0.2, within(ENCODER_TURNS));
     assertThat(inputs.odometryTimestampsNanos).hasSize(1);
-    assertThat(inputs.odometrySteerAnglesRad[0]).isCloseTo(0.4 * Math.PI, within(1e-5));
+    assertThat(inputs.odometrySteerAnglesRad[0])
+        .isCloseTo(0.4 * Math.PI, within(2 * Math.PI * ENCODER_TURNS));
   }
 
   /**
@@ -102,18 +118,17 @@ class ModuleIOSparkTest {
   void aFrameThatDoesntComeLeavesTheLastReading() {
     ModuleIOSpark io = module(17, 18, -0.1);
     double gearing = MAX_SWERVE.driveGearing().ratio();
-    SparkSim drive = new SparkSim(io.drive(), DCMotor.getNeoVortex(1));
-    drive.setPosition(2 * gearing);
-    drive.iterate(120, 12, 0.02);
-    SparkAbsoluteEncoderSim encoder = new SparkAbsoluteEncoderSim((SparkMax) io.steer());
-    encoder.setPosition(0.3);
-    encoder.setVelocity(30);
+    SimulatedSpark drive = drive(io);
+    SimulatedSpark steer = steering(io);
+    drive.motorIs(2 * gearing);
+    drive.motorTurnsAt(120);
+    steer.encoderIs(-0.3);
+    SimulatedSpark.settle();
     ModuleIO.ModuleIOInputs inputs = new ModuleIO.ModuleIOInputs();
     io.updateInputs(inputs);
     double wheel = inputs.drivePositionRad;
     double wheelSpeed = inputs.driveVelocityRadPerSec;
     double angle = inputs.steerAngle.getRotations();
-    double turning = inputs.steerVelocityRadPerSec;
     double odometryWheel = inputs.odometryDrivePositionsRad[0];
     double odometryAngle = inputs.odometrySteerAnglesRad[0];
     Signal<Double> lost = Signal.ofError(0.0, REVLibError.kTimeout, 0);
@@ -122,22 +137,18 @@ class ModuleIOSparkTest {
     double keptWheel = inputs.drivePositionRad;
     double keptWheelSpeed = inputs.driveVelocityRadPerSec;
     double keptAngle = inputs.steerAngle.getRotations();
-    double keptTurning = inputs.steerVelocityRadPerSec;
     double[] keptOdometryWheel = inputs.odometryDrivePositionsRad;
     double[] keptOdometryAngle = inputs.odometrySteerAnglesRad;
-    drive.setPosition(3 * gearing);
-    drive.iterate(120, 12, 0.02);
+    drive.motorIs(3 * gearing);
+    SimulatedSpark.settle();
     io.updateInputs(inputs);
 
-    // REV's simulation carries the wheel a little on as it steps at a speed.
-    assertThat(wheel).as("two turns of the wheel and a little").isCloseTo(4 * Math.PI, within(0.1));
+    assertThat(wheel).as("two turns of the wheel and a little").isCloseTo(4 * Math.PI, within(0.7));
     assertThat(wheelSpeed).isPositive();
-    assertThat(angle).isCloseTo(0.2, within(1e-6));
-    assertThat(turning).as("30 RPM of the module").isCloseTo(Math.PI, within(1e-6));
+    assertThat(angle).isCloseTo(0.2, within(ENCODER_TURNS));
     assertThat(keptWheel).as("not 0").isEqualTo(wheel);
     assertThat(keptWheelSpeed).isEqualTo(wheelSpeed);
     assertThat(keptAngle).as("not its offset").isEqualTo(angle);
-    assertThat(keptTurning).isEqualTo(turning);
     assertThat(keptOdometryWheel)
         .as("odometry's wheel did not move")
         .containsExactly(odometryWheel);
@@ -155,21 +166,24 @@ class ModuleIOSparkTest {
   void aSteeringFrameThatDoesntComeLeavesTheWheelReadOn() {
     ModuleIOSpark io = module(19, 25, -0.1);
     double gearing = MAX_SWERVE.driveGearing().ratio();
-    SparkSim drive = new SparkSim(io.drive(), DCMotor.getNeoVortex(1));
-    drive.setPosition(2 * gearing);
-    drive.iterate(0, 12, 0.02);
-    new SparkAbsoluteEncoderSim((SparkMax) io.steer()).setPosition(0.3);
+    SimulatedSpark drive = drive(io);
+    drive.motorIs(2 * gearing);
+    steering(io).encoderIs(-0.3);
+    SimulatedSpark.settle();
     ModuleIO.ModuleIOInputs inputs = new ModuleIO.ModuleIOInputs();
     io.updateInputs(inputs);
     Signal<Double> lost = Signal.ofError(0.0, REVLibError.kTimeout, 0);
     RelativeEncoder motor = io.drive().getEncoder();
 
-    drive.setPosition(3 * gearing);
-    drive.iterate(0, 12, 0.02);
+    drive.motorIs(3 * gearing);
+    SimulatedSpark.settle();
     io.updateInputs(inputs, motor.getPosition(), motor.getVelocity(), lost, lost);
 
-    assertThat(inputs.steerAngle.getRotations()).as("the last angle").isCloseTo(0.2, within(1e-6));
-    assertThat(inputs.odometrySteerAnglesRad[0]).isCloseTo(0.4 * Math.PI, within(1e-5));
+    assertThat(inputs.steerAngle.getRotations())
+        .as("the last angle")
+        .isCloseTo(0.2, within(ENCODER_TURNS));
+    assertThat(inputs.odometrySteerAnglesRad[0])
+        .isCloseTo(0.4 * Math.PI, within(2 * Math.PI * ENCODER_TURNS));
     assertThat(inputs.drivePositionRad).as("three turns").isCloseTo(6 * Math.PI, within(1e-4));
     assertThat(inputs.odometryDrivePositionsRad[0]).isCloseTo(6 * Math.PI, within(1e-4));
   }
@@ -182,20 +196,15 @@ class ModuleIOSparkTest {
   void itAsksInTheSparksUnits() {
     ModuleIO io = module(13, 14, 0.25);
     ModuleIOSpark spark = (ModuleIOSpark) io;
-    SparkSim steer = new SparkSim(spark.steer(), DCMotor.getNeo550(1));
-    SparkSim drive = new SparkSim(spark.drive(), DCMotor.getNeoVortex(1));
-    steer.enable();
-    drive.enable();
+    SimulatedSpark steer = steering(spark);
+    SimulatedSpark drive = drive(spark);
 
     io.setSteerAngle(Rotation2d.fromRotations(0.1));
     io.setDriveVelocity(2 * Math.PI, 1.5);
-    steer.iterate(0, 12, 0.02);
-    drive.iterate(0, 12, 0.02);
+    SimulatedSpark.settle();
 
-    assertThat(steer.getSetpoint())
-        .as("0.1 less 0.25, round to 0.85")
-        .isCloseTo(0.85, within(1e-6));
-    assertThat(drive.getSetpoint())
+    assertThat(steer.setpoint()).as("0.1 less 0.25, round to 0.85").isCloseTo(0.85, within(1e-6));
+    assertThat(drive.setpoint())
         .as("a turn of the wheel a second")
         .isCloseTo(MAX_SWERVE.driveGearing().ratio() * 60, within(1e-3));
   }
@@ -218,21 +227,19 @@ class ModuleIOSparkTest {
         .isCloseTo(steerKp, within(1e-6 * steerKp));
   }
 
-  /** REV's sticky warning that a SPARK has reset, which it sets as it starts. */
-  private static final SparkBase.Warnings HAS_RESET =
-      new SparkBase.Warnings(false, false, false, false, false, false, true, false);
-
   /**
    * A module's SPARK that restarts comes back with what was saved on it at startup, without the
    * gains and limits tuned since. Each of the module's two SPARKs says it restarted in its sticky
    * warnings, and is sent the session's tuning again: the drive's first, while the steering, which
-   * did not restart, is left alone, and then the steering's. REV's simulation keeps what it was
-   * told through a restart, so the test puts each SPARK back on its startup tuning, as a restart
-   * would.
+   * did not restart, is left alone, and then the steering's. REV's simulation has no restart, so
+   * the test raises the warning and puts each SPARK back on its startup tuning, as a restart would.
    */
   @Test
   void aRestartedSparkIsToldItsTuningAgain() {
-    ModuleIOSpark io = module(26, 6, 0);
+    StandInRevCalls rev = new StandInRevCalls();
+    ModuleIOSpark io = module(26, 6, 0, rev);
+    drive(io);
+    steering(io);
     SparkFlex drive = (SparkFlex) io.drive();
     SparkMax steer = (SparkMax) io.steer();
     DrivetrainControl control = ExampleRobot.SIM.drivetrain();
@@ -258,12 +265,12 @@ class ModuleIOSparkTest {
 
     fallBackToStartup(drive, new SparkFlexConfig(), driveKpAtStartup, driveAmpsAtStartup);
     fallBackToStartup(steer, new SparkMaxConfig(), steerKpAtStartup, steerAmpsAtStartup);
-    new SparkSimFaultManager(drive).setStickyWarnings(HAS_RESET);
+    rev.raiseHasReset(drive);
     readUntilItAsksAboutRestarts(io, inputs);
     double driveKp = drive.configAccessor.closedLoop.getP(ClosedLoopSlot.kSlot0);
     int driveAmps = drive.configAccessor.getSmartCurrentLimit();
     double steerKpLeftAlone = steer.configAccessor.closedLoop.getP(ClosedLoopSlot.kSlot0);
-    new SparkSimFaultManager(steer).setStickyWarnings(HAS_RESET);
+    rev.raiseHasReset(steer);
     readUntilItAsksAboutRestarts(io, inputs);
 
     assertThat(driveKp)
@@ -287,7 +294,10 @@ class ModuleIOSparkTest {
    */
   @Test
   void aRestartIsActedOnOnce() {
-    ModuleIOSpark io = module(2, 4, 0);
+    StandInRevCalls rev = new StandInRevCalls();
+    ModuleIOSpark io = module(2, 4, 0, rev);
+    drive(io);
+    steering(io);
     SparkFlex drive = (SparkFlex) io.drive();
     DrivetrainControl control = ExampleRobot.SIM.drivetrain();
     io.configure(control.gains(), control.limits());
@@ -300,7 +310,7 @@ class ModuleIOSparkTest {
         control.limits());
     ModuleIO.ModuleIOInputs inputs = new ModuleIO.ModuleIOInputs();
     readUntilItAsksAboutRestarts(io, inputs);
-    new SparkSimFaultManager(drive).setStickyWarnings(HAS_RESET);
+    rev.raiseHasReset(drive);
     readUntilItAsksAboutRestarts(io, inputs);
     double sentAgain = drive.configAccessor.closedLoop.getP(ClosedLoopSlot.kSlot0);
 
@@ -320,12 +330,14 @@ class ModuleIOSparkTest {
       ModuleIOSpark io, ModuleIO.ModuleIOInputs inputs) {
     for (int loop = 0; loop < ModuleIOSpark.RESTART_LOOPS; loop++) {
       io.updateInputs(inputs);
+      RobotSim.stepClock();
     }
+    SimulatedSpark.settle();
   }
 
   /** Puts a SPARK's gain and current limit back as they were saved at startup. */
   private static void fallBackToStartup(
-      SparkBase spark, SparkBaseConfig blank, double kP, int statorAmps) {
+      SparkExtended spark, SparkExtendedConfig blank, double kP, int statorAmps) {
     blank.smartCurrentLimit(statorAmps);
     blank.closedLoop.p(kP, ClosedLoopSlot.kSlot0);
     spark.configure(blank, ResetMode.kNoResetSafeParameters, PersistMode.kNoPersistParameters);

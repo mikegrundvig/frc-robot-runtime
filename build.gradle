@@ -34,8 +34,8 @@ java {
 }
 
 // REVLib comes out after WPILib's betas do. Everything that needs it is in src/rev, with stand-ins in
-// src/norev that say so, and the build takes one or the other by whether its vendordep is here: add
-// vendordeps/REVLib.json and SPARKs run on a robot again, with nothing else to change.
+// src/norev that say so, and the build takes one or the other by whether its vendordep is here: with
+// no vendordeps/REVLib.json it still builds, and SPARKs stay still on a robot.
 def rev = file("vendordeps/REVLib.json").exists() ? "rev" : "norev"
 sourceSets {
     main.java.srcDir "src/${rev}/java"

@@ -63,8 +63,8 @@ repositories {
     }
 }
 dependencies {
-    implementation "com.michaelgrundvig.frc:frc-robot-runtime:2026.12.27"
-    testImplementation testFixtures("com.michaelgrundvig.frc:frc-robot-runtime:2026.12.27")
+    implementation "com.michaelgrundvig.frc:frc-robot-runtime:2026.12.30"
+    testImplementation testFixtures("com.michaelgrundvig.frc:frc-robot-runtime:2026.12.30")
 }
 ```
 
@@ -104,8 +104,8 @@ pluginManagement {
 
 // build.gradle
 plugins {
-    id "frc.advantagescope-assets" version "2026.12.27"
-    id "frc.competition-checklist" version "2026.12.27"
+    id "frc.advantagescope-assets" version "2026.12.30"
+    id "frc.competition-checklist" version "2026.12.30"
 }
 ```
 

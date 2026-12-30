@@ -107,6 +107,11 @@ public interface JointBench {
     SILENCE_A_FOLLOWER,
     /** Showing the voltage across a following controller's motor ({@link Rig#motorVolts}). */
     SHOW_A_FOLLOWERS_OUTPUT,
+    /**
+     * Showing the current through a motor driven backward, or sending current back, as well as one
+     * driven forward.
+     */
+    SHOW_CURRENT_EITHER_WAY,
     /** Showing the limit on the current drawn from the battery ({@link Rig#supplyLimitAmps}). */
     SHOW_THE_SUPPLY_LIMIT,
     /**
@@ -146,8 +151,9 @@ public interface JointBench {
     void jointIs(double position);
 
     /**
-     * Puts the joint somewhere, moving at a speed, in its units a second. It reads there, at that
-     * speed, after every {@link #step}, until it is put somewhere else.
+     * Puts the joint somewhere, moving at a speed, in its units a second. Within a second it reads
+     * there, at that speed: after every {@link #step}, or, on a device that measures speed from its
+     * motor's real motion, once, as the joint runs through there.
      */
     void jointMoves(double position, double velocity);
 

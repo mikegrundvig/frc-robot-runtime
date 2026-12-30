@@ -15,18 +15,17 @@ import static org.wpilib.units.Units.Rotations;
 
 import com.michaelgrundvig.frc.runtime.GoldenFile;
 import com.michaelgrundvig.frc.runtime.RobotSim;
+import com.michaelgrundvig.frc.runtime.lib.rev.SimulatedSpark;
+import com.michaelgrundvig.frc.runtime.lib.rev.StandInRevCalls;
 import com.michaelgrundvig.frc.world.robot.ControllerPins;
 import com.michaelgrundvig.frc.world.robot.Joint;
 import com.michaelgrundvig.frc.world.robot.MechanismControlBuilder;
+import com.michaelgrundvig.frc.world.robot.MechanismWiring;
 import com.michaelgrundvig.frc.world.robot.Motor;
 import com.michaelgrundvig.frc.world.robot.PrismaticJoint;
 import com.michaelgrundvig.frc.world.robot.RevoluteJoint;
 import com.michaelgrundvig.frc.world.robot.RobotMath;
-import com.revrobotics.sim.SparkAbsoluteEncoderSim;
-import com.revrobotics.sim.SparkRelativeEncoderSim;
-import com.revrobotics.spark.SparkBase;
-import com.revrobotics.spark.SparkFlex;
-import com.revrobotics.spark.SparkMax;
+import com.revrobotics.util.Signal;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,21 +33,18 @@ import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.wpilib.simulation.SimDeviceSim;
+import org.wpilib.system.RobotController;
 
 /**
  * What a joint on a SPARK asks of it each loop, recorded: each request's setpoint, in the SPARK's
- * units, its slot, and the feedforward the robot works out and sends with it, in volts, as REV's
- * simulated SPARK holds them. The fixtures' pivot (its gravity along one cosine, where its weight
- * puts it, at a given angle, and half a turn back), its elevator and its roller, each at a point of
- * a profile and at a speed, from where it rests and while its motor turns; and the pivot with its
- * loop closed on the encoder on its data port. They must come out as recorded: a change to how the
- * robot works out a SPARK's requests that's meant to change nothing is shown to change nothing.
- * When a change is meant to move them, record them again with {@code GOLDEN_UPDATE=1} and say why
- * they moved (docs/testing.md).
- *
- * <p>Nothing here steps REV's simulation: its speeds carry a random noise, so what the SPARK does
- * with a request isn't the same twice. What it's asked is.
+ * units, its slot, and the feedforward the robot works out and sends with it, in volts. The
+ * fixtures' pivot (its gravity along one cosine, where its weight puts it, at a given angle, and
+ * half a turn back), its elevator and its roller, each at a point of a profile and at a speed, from
+ * where it rests and while its motor turns; and the pivot with its loop closed on the encoder on
+ * its data port. They must come out as recorded: a change to how the robot works out a SPARK's
+ * requests that's meant to change nothing is shown to change nothing. When a change is meant to
+ * move them, record them again with {@code GOLDEN_UPDATE=1} and say why they moved
+ * (docs/testing.md).
  */
 @ExtendWith(RobotSim.class)
 class SparkRequestsRecordedTest {
@@ -103,34 +99,37 @@ class SparkRequestsRecordedTest {
    * @param rotorPerUnit its rotor's turns for each radian or meter of the joint
    */
   private void requests(String name, Joint joint, double rotorPerUnit) {
-    JointIOSpark io = new JointIOSpark(ROBOT.with(joint).math(), joint, ControllerPins.NONE);
-    SparkRelativeEncoderSim rotor =
-        io.leader() instanceof SparkFlex flex
-            ? new SparkRelativeEncoderSim(flex)
-            : new SparkRelativeEncoderSim((SparkMax) io.leader());
+    StandInRevCalls rev = new StandInRevCalls();
+    JointIOSpark io = new JointIOSpark(ROBOT.with(joint).math(), joint, ControllerPins.NONE, rev);
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
     boolean slides = joint instanceof PrismaticJoint;
 
-    io.updateInputs(inputs);
+    read(io, inputs, RobotMath.restPosition(joint) * rotorPerUnit, 0);
     io.setPosition(RobotMath.restPosition(joint), 0, 0);
-    asked(name, "hold where it rests", io);
+    asked(name, "hold where it rests", rev);
     io.setPosition(slides ? 0.4 : Math.toRadians(45), slides ? 0.3 : 1.0, 0.6);
-    asked(name, "to a point, rising", io);
+    asked(name, "to a point, rising", rev);
     io.setPosition(slides ? 0.2 : Math.toRadians(100), slides ? -0.5 : -2.0, -0.3);
-    asked(name, "to a point, falling", io);
+    asked(name, "to a point, falling", rev);
     io.setVelocity(slides ? 0.6 : 3.0);
-    asked(name, "at a speed", io);
+    asked(name, "at a speed", rev);
     io.setVelocity(slides ? -0.4 : -2.0);
-    asked(name, "at a speed back", io);
+    asked(name, "at a speed back", rev);
     // Its motor turning, 600 rpm, somewhere else: what the robot reads goes into its damping, and
     // gravity at a speed is where it is.
-    rotor.setPosition((slides ? 0.7 : Math.toRadians(80)) * rotorPerUnit);
-    rotor.setVelocity(600);
-    io.updateInputs(inputs);
+    double movedTo = slides ? 0.7 : Math.toRadians(80);
+    read(io, inputs, movedTo * rotorPerUnit, 600);
     io.setPosition(slides ? 0.5 : Math.toRadians(60), slides ? 0.2 : 0.5, 0);
-    asked(name, "to a point, moving", io);
+    asked(name, "to a point, moving", rev);
     io.setVelocity(slides ? 0.6 : 3.0);
-    asked(name, "at a speed, moving", io);
+    asked(name, "at a speed, moving", rev);
+  }
+
+  /** Reads the joint from frames that say exactly this of its motor. */
+  private static void read(
+      JointIOSpark io, JointIO.JointIOInputs inputs, double motorTurns, double motorRpm) {
+    long now = RobotController.getTime();
+    io.updateInputs(inputs, Signal.of(motorTurns, now), Signal.of(motorRpm, now));
   }
 
   /**
@@ -138,47 +137,43 @@ class SparkRequestsRecordedTest {
    * encoder's turns from the edge of its window, and the same feedforward.
    */
   private void closedOnItsEncoder() {
+    MechanismWiring.DataPortEncoder port =
+        DATA_PORT.offset(Rotations.of(0.1)).inverted().closesLoop();
     RevoluteJoint pivot =
         unmotored(PIVOT)
             .motors(Motor.NEO.through(gearing(25)).on(SPARK_MAX.can(61)))
-            .absoluteEncoder(DATA_PORT.offset(Rotations.of(0.1)).inverted().closesLoop())
+            .absoluteEncoder(port)
             .retuned(control ->
                 MechanismControlBuilder.builder(control.withKs(0.2).withKg(0.5))
                     .homing(Optional.empty())
                     .build());
-    JointIOSpark io = new JointIOSpark(ROBOT.with(pivot).math(), pivot, ControllerPins.NONE);
-    SparkAbsoluteEncoderSim encoder = new SparkAbsoluteEncoderSim((SparkMax) io.leader());
+    StandInRevCalls rev = new StandInRevCalls();
+    JointIOSpark io = new JointIOSpark(ROBOT.with(pivot).math(), pivot, ControllerPins.NONE, rev);
+    SimulatedSpark spark = new SimulatedSpark(io.leader(), Motor.NEO);
     JointIO.JointIOInputs inputs = new JointIO.JointIOInputs();
-    // At 40°, a ninth of a turn past the pivot's zero, 0.3125 of a turn past the window's edge.
-    encoder.setPosition(0.3125 + 40.0 / 360);
+    spark.encoderIs(port.raw(40.0 / 360));
+    spark.startFrames();
     io.updateInputs(inputs);
     io.updateInputs(inputs);
 
     io.setPosition(Math.toRadians(45), 1.0, 0.6);
-    asked("pivot closed on its encoder", "to a point, rising", io);
+    asked("pivot closed on its encoder", "to a point, rising", rev);
     io.setVelocity(2.0);
-    asked("pivot closed on its encoder", "at a speed", io);
+    asked("pivot closed on its encoder", "at a speed", rev);
   }
 
-  /** What the SPARK was last asked, as REV's simulated SPARK holds it. */
-  private void asked(String name, String step, JointIOSpark io) {
-    SparkBase spark = io.leader();
-    SimDeviceSim device =
-        new SimDeviceSim(
-            String.format(
-                Locale.ROOT,
-                "%s [%d,%d]",
-                spark instanceof SparkFlex ? "SPARK Flex" : "SPARK MAX",
-                spark.getCanPort().value,
-                spark.getDeviceId()));
+  /** What the SPARK was last asked. */
+  private void asked(String name, String step, StandInRevCalls rev) {
+    StandInRevCalls.Asked asked = rev.lastAsked();
     rows.add(
         String.format(
             Locale.ROOT,
             "%s,%s,%.9f,%d,%.9f",
             name,
             step,
-            device.getDouble("Setpoint").get(),
-            device.getInt("Closed Loop Slot").get(),
-            device.getDouble("Arbitrary Feedforward").get()));
+            // A SPARK takes both as floats.
+            (float) asked.setpoint(),
+            asked.slot().value,
+            (float) asked.feedforwardVolts()));
   }
 }

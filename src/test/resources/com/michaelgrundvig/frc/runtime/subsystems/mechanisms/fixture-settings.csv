@@ -204,9 +204,94 @@ turret,leader,Slot1,kD,3.141592653589793
 turret,leader,Slot1,kV,5.935696619950536
 turret,leader,Slot1,kA,0.00790116917208555
 joint,device,group,setting,value
-pivot,robot,,REVLib,not in this build
-roller,robot,,REVLib,not in this build
-elevator,robot,,REVLib,not in this build
+pivot,leader,parameter,6,1
+pivot,leader,parameter,9,1
+pivot,leader,parameter,13,3F20D97C
+pivot,leader,parameter,21,3C2B92A6
+pivot,leader,parameter,45,1
+pivot,leader,parameter,54,1
+pivot,leader,parameter,55,1
+pivot,leader,parameter,59,28
+pivot,leader,parameter,60,0
+pivot,leader,parameter,61,4E20
+pivot,leader,parameter,74,2
+pivot,leader,parameter,75,41400000
+pivot,leader,parameter,115,41126C2C
+pivot,leader,parameter,116,3DA2F983
+pivot,leader,parameter,127,0
+pivot,leader,parameter,141,1
+pivot,leader,parameter,154,3ED33333
+pivot,leader,parameter,158,14
+pivot,leader,parameter,160,14
+pivot,leader,parameter,163,14
+pivot,follower 42,parameter,6,1
+pivot,follower 42,parameter,59,28
+pivot,follower 42,parameter,60,0
+pivot,follower 42,parameter,61,4E20
+pivot,follower 42,parameter,74,2
+pivot,follower 42,parameter,75,41400000
+pivot,follower 42,parameter,194,29
+pivot,follower 42,parameter,195,1
+pivot,robot,,rotorRatio,25.0000000
+pivot,robot,,loopRatio,25.0000000
+pivot,robot,,loopZero,0.0000000
+pivot,robot,,positionKp,0.6283185
+pivot,robot,,velocityKp,0.0104720
+pivot,robot,,windowEdge,-0.3125000
+pivot,robot,,closedLoop,false
+pivot,robot,,absolute,pivot absolute encoder
+pivot,robot,,softLimits.lower,0.0795775
+pivot,robot,,softLimits.upper,9.1514092
+roller,leader,parameter,6,1
+roller,leader,parameter,9,1
+roller,leader,parameter,13,3B64C388
+roller,leader,parameter,21,387403C4
+roller,leader,parameter,45,0
+roller,leader,parameter,59,28
+roller,leader,parameter,60,0
+roller,leader,parameter,61,4E20
+roller,leader,parameter,74,2
+roller,leader,parameter,75,41400000
+roller,leader,parameter,158,14
+roller,leader,parameter,160,14
+roller,robot,,rotorRatio,3.0000000
+roller,robot,,loopRatio,3.0000000
+roller,robot,,loopZero,0.0000000
+roller,robot,,positionKp,0.0034907
+roller,robot,,velocityKp,0.0000582
+roller,robot,,windowEdge,0.0000000
+roller,robot,,closedLoop,false
+roller,robot,,absolute,none
+roller,robot,,softLimits,none
+elevator,leader,parameter,6,1
+elevator,leader,parameter,9,1
+elevator,leader,parameter,13,3DA36C53
+elevator,leader,parameter,21,3AAE5169
+elevator,leader,parameter,45,0
+elevator,leader,parameter,59,28
+elevator,leader,parameter,60,0
+elevator,leader,parameter,61,4E20
+elevator,leader,parameter,74,2
+elevator,leader,parameter,75,41400000
+elevator,leader,parameter,158,14
+elevator,leader,parameter,160,14
+elevator,follower 44,parameter,6,1
+elevator,follower 44,parameter,59,28
+elevator,follower 44,parameter,60,0
+elevator,follower 44,parameter,61,4E20
+elevator,follower 44,parameter,74,2
+elevator,follower 44,parameter,75,41400000
+elevator,follower 44,parameter,194,2B
+elevator,follower 44,parameter,195,1
+elevator,robot,,rotorRatio,10.0000000
+elevator,robot,,loopRatio,10.0000000
+elevator,robot,,loopZero,0.0000000
+elevator,robot,,positionKp,0.0797965
+elevator,robot,,velocityKp,0.0013299
+elevator,robot,,windowEdge,0.0000000
+elevator,robot,,closedLoop,false
+elevator,robot,,absolute,none
+elevator,robot,,softLimits,none
 turret,leader,MotorOutput,NeutralMode,Brake
 turret,leader,CurrentLimits,StatorCurrentLimit,40.0,A
 turret,leader,CurrentLimits,SupplyCurrentLimit,60.0,A
@@ -220,9 +305,95 @@ turret,leader,Slot1,kD,3.141592653589793
 turret,leader,Slot1,kV,5.935696619950536
 turret,leader,Slot1,kA,0.00790116917208555
 joint,device,group,setting,value
-pivot,robot,,REVLib,not in this build
-roller,robot,,REVLib,not in this build
-elevator,robot,,REVLib,not in this build
+pivot,leader,parameter,6,1
+pivot,leader,parameter,9,4
+pivot,leader,parameter,13,417B53D1
+pivot,leader,parameter,21,3E860A92
+pivot,leader,parameter,45,1
+pivot,leader,parameter,54,1
+pivot,leader,parameter,55,1
+pivot,leader,parameter,59,28
+pivot,leader,parameter,60,0
+pivot,leader,parameter,61,4E20
+pivot,leader,parameter,74,2
+pivot,leader,parameter,75,41400000
+pivot,leader,parameter,115,3F2DB5DF
+pivot,leader,parameter,116,3EA1A137
+pivot,leader,parameter,127,0
+pivot,leader,parameter,141,1
+pivot,leader,parameter,149,0
+pivot,leader,parameter,154,3ED33333
+pivot,leader,parameter,158,14
+pivot,leader,parameter,160,14
+pivot,leader,parameter,163,14
+pivot,follower 42,parameter,6,1
+pivot,follower 42,parameter,59,28
+pivot,follower 42,parameter,60,0
+pivot,follower 42,parameter,61,4E20
+pivot,follower 42,parameter,74,2
+pivot,follower 42,parameter,75,41400000
+pivot,follower 42,parameter,194,29
+pivot,follower 42,parameter,195,1
+pivot,robot,,rotorRatio,25.0000000
+pivot,robot,,loopRatio,1.0000000
+pivot,robot,,loopZero,0.3125000
+pivot,robot,,positionKp,15.7079633
+pivot,robot,,velocityKp,0.2617994
+pivot,robot,,windowEdge,-0.3125000
+pivot,robot,,closedLoop,true
+pivot,robot,,absolute,pivot absolute encoder
+pivot,robot,,softLimits.lower,0.3156831
+pivot,robot,,softLimits.upper,0.6785564
+roller,leader,parameter,6,1
+roller,leader,parameter,9,1
+roller,leader,parameter,13,3B64C388
+roller,leader,parameter,21,387403C4
+roller,leader,parameter,45,0
+roller,leader,parameter,59,28
+roller,leader,parameter,60,0
+roller,leader,parameter,61,4E20
+roller,leader,parameter,74,2
+roller,leader,parameter,75,41400000
+roller,leader,parameter,158,14
+roller,leader,parameter,160,14
+roller,robot,,rotorRatio,3.0000000
+roller,robot,,loopRatio,3.0000000
+roller,robot,,loopZero,0.0000000
+roller,robot,,positionKp,0.0034907
+roller,robot,,velocityKp,0.0000582
+roller,robot,,windowEdge,0.0000000
+roller,robot,,closedLoop,false
+roller,robot,,absolute,none
+roller,robot,,softLimits,none
+elevator,leader,parameter,6,1
+elevator,leader,parameter,9,1
+elevator,leader,parameter,13,3DA36C53
+elevator,leader,parameter,21,3AAE5169
+elevator,leader,parameter,45,0
+elevator,leader,parameter,59,28
+elevator,leader,parameter,60,0
+elevator,leader,parameter,61,4E20
+elevator,leader,parameter,74,2
+elevator,leader,parameter,75,41400000
+elevator,leader,parameter,158,14
+elevator,leader,parameter,160,14
+elevator,follower 44,parameter,6,1
+elevator,follower 44,parameter,59,28
+elevator,follower 44,parameter,60,0
+elevator,follower 44,parameter,61,4E20
+elevator,follower 44,parameter,74,2
+elevator,follower 44,parameter,75,41400000
+elevator,follower 44,parameter,194,2B
+elevator,follower 44,parameter,195,1
+elevator,robot,,rotorRatio,10.0000000
+elevator,robot,,loopRatio,10.0000000
+elevator,robot,,loopZero,0.0000000
+elevator,robot,,positionKp,0.0797965
+elevator,robot,,velocityKp,0.0013299
+elevator,robot,,windowEdge,0.0000000
+elevator,robot,,closedLoop,false
+elevator,robot,,absolute,none
+elevator,robot,,softLimits,none
 turret,leader,MotorOutput,NeutralMode,Brake
 turret,leader,CurrentLimits,StatorCurrentLimit,40.0,A
 turret,leader,CurrentLimits,SupplyCurrentLimit,60.0,A
@@ -236,7 +407,28 @@ turret,leader,Slot1,kD,3.141592653589793
 turret,leader,Slot1,kV,5.935696619950536
 turret,leader,Slot1,kA,0.00790116917208555
 joint,device,group,setting,value
-pivot,robot,,REVLib,not in this build
+pivot,leader,parameter,6,1
+pivot,leader,parameter,9,1
+pivot,leader,parameter,13,3F20D97C
+pivot,leader,parameter,14,37AFB0CB
+pivot,leader,parameter,21,3C2B92A6
+pivot,leader,parameter,45,0
+pivot,leader,parameter,59,28
+pivot,leader,parameter,60,0
+pivot,leader,parameter,61,4E20
+pivot,leader,parameter,74,2
+pivot,leader,parameter,75,41400000
+pivot,leader,parameter,158,14
+pivot,leader,parameter,160,14
+pivot,robot,,rotorRatio,25.0000000
+pivot,robot,,loopRatio,25.0000000
+pivot,robot,,loopZero,0.0000000
+pivot,robot,,positionKp,0.6283185
+pivot,robot,,velocityKp,0.0104720
+pivot,robot,,windowEdge,0.0000000
+pivot,robot,,closedLoop,false
+pivot,robot,,absolute,none
+pivot,robot,,softLimits,none
 roller,leader,MotorOutput,NeutralMode,Brake
 roller,leader,CurrentLimits,StatorCurrentLimit,40.0,A
 roller,leader,CurrentLimits,SupplyCurrentLimit,60.0,A
@@ -319,7 +511,27 @@ turret,leader,Slot1,kV,5.935696619950536
 turret,leader,Slot1,kA,0.00790116917208555
 joint,device,group,setting,value
 pivot,findings,DOUBT,pivot's tuned kG, 0.4 V, is 0.2851 times the ideal, 1.403 V, from its motors and what it moves
-pivot,robot,,REVLib,not in this build
+pivot,leader,parameter,6,1
+pivot,leader,parameter,9,1
+pivot,leader,parameter,13,3F20D97C
+pivot,leader,parameter,21,3C2B92A6
+pivot,leader,parameter,45,0
+pivot,leader,parameter,59,28
+pivot,leader,parameter,60,0
+pivot,leader,parameter,61,4E20
+pivot,leader,parameter,74,2
+pivot,leader,parameter,75,41400000
+pivot,leader,parameter,158,14
+pivot,leader,parameter,160,14
+pivot,robot,,rotorRatio,25.0000000
+pivot,robot,,loopRatio,25.0000000
+pivot,robot,,loopZero,0.0000000
+pivot,robot,,positionKp,0.6283185
+pivot,robot,,velocityKp,0.0104720
+pivot,robot,,windowEdge,0.0000000
+pivot,robot,,closedLoop,false
+pivot,robot,,absolute,none
+pivot,robot,,softLimits,none
 roller,leader,MotorOutput,NeutralMode,Brake
 roller,leader,CurrentLimits,StatorCurrentLimit,40.0,A
 roller,leader,CurrentLimits,SupplyCurrentLimit,60.0,A
